@@ -50,6 +50,7 @@ SERVER_VERSION_INFO_LEAK_TITLE = (
     'Server Leaks Version Information via "Server" HTTP Response Header Field'
 )
 X_CONTENT_TYPE_OPTIONS_MISSING_TITLE = "X-Content-Type-Options Header Missing"
+CORS_HEADER_TITLE = "CORS Header"
 
 # ZAP's "Relative Path Confusion" rule (active scanner 10051) appends a random path
 # to the scanned URL and raises an alert when the response contains relative resource
@@ -303,6 +304,26 @@ def is_http_500_response(evidence: str | None) -> bool:
     return _HTTP_500_STATUS_PATTERN.match(evidence) is not None
 
 
+# ZAP's "CORS Header" rule (active scanner 40040) reports the presence of CORS on a site
+# at informational risk. The alert records the scanner-injected "Origin" request header as
+# the attack and the observed "Access-Control-Allow-Origin" response header as the instance
+# evidence. When no ACAO line is recorded in the evidence, the finding does not demonstrate
+# that any CORS response header exists -- it only echoes the injected Origin request -- so
+# those alerts are false positives. Genuine alerts carry the observed ACAO header line as
+# evidence (e.g. "Access-Control-Allow-Origin: *").
+def is_cors_header_without_acao_evidence(evidence: str | None) -> bool:
+    """Whether a "CORS Header" alert records no observed Access-Control-Allow-Origin evidence.
+
+    Args:
+        evidence: The raw ``evidence`` of the alert instance, i.e. the observed
+            "Access-Control-Allow-Origin" response header line.
+
+    Returns:
+        True when the instance carries no ACAO evidence line, False otherwise.
+    """
+    return evidence is None or evidence == ""
+
+
 def _build_technical_detail(
     title: str,
     target: str,
@@ -453,6 +474,11 @@ def parse_results(results: dict[str, Any], scope_urls_regex: str | None = None):
                     continue
 
                 if title == INTEGER_OVERFLOW_TITLE and is_http_500_response(
+                    evidence=evidence
+                ):
+                    continue
+
+                if title == CORS_HEADER_TITLE and is_cors_header_without_acao_evidence(
                     evidence=evidence
                 ):
                     continue

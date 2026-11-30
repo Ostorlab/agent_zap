@@ -464,3 +464,40 @@ def testParseResults_whenIntegerOverflowHttp500_shouldSuppressServerErrors() -> 
         assert vulnz[0].entry.title == "Integer Overflow Error"
         assert "HTTP/1.1 200 OK" in vulnz[0].technical_detail
         assert "HTTP/1.1 500 Internal Server Error" not in vulnz[0].technical_detail
+
+
+def testIsCorsHeaderWithoutAcaoEvidence_whenEmptyEvidence_shouldReturnTrue() -> None:
+    """Test detection of a CORS Header alert that records no observed ACAO response header."""
+    assert result_parser.is_cors_header_without_acao_evidence("") is True
+    assert result_parser.is_cors_header_without_acao_evidence(None) is True
+
+
+def testIsCorsHeaderWithoutAcaoEvidence_whenAcaoRecorded_shouldReturnFalse() -> None:
+    """Test that a CORS Header alert that records an ACAO response header is not suppressed."""
+    assert (
+        result_parser.is_cors_header_without_acao_evidence(
+            "Access-Control-Allow-Origin: *"
+        )
+        is False
+    )
+    assert (
+        result_parser.is_cors_header_without_acao_evidence(
+            "Access-Control-Allow-Origin: https://partner.example.com"
+        )
+        is False
+    )
+
+
+def testParseResults_whenCorsHeaderWithoutAcaoEvidence_shouldSuppress() -> None:
+    """Test that a CORS Header alert with no observed ACAO response header is suppressed while one recording the ACAO header is reported."""
+    with (pathlib.Path(__file__).parent / "zap-cors-header-no-acao-output.json").open(
+        "r", encoding="utf-8"
+    ) as o:
+        results = json.load(o)
+        vulnz = list(result_parser.parse_results(results))
+        assert len(vulnz) == 1
+        assert vulnz[0].entry.title == "CORS Header"
+        assert "Access-Control-Allow-Origin: https://partner.example.com" in (
+            vulnz[0].technical_detail
+        )
+        assert "EO2MzscG" in vulnz[0].technical_detail

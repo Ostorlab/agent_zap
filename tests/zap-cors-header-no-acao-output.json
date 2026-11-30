@@ -1,0 +1,62 @@
+{
+  "@version": "2.15.0",
+  "@generated": "Mon, 30 Nov 2026 00:00:00",
+  "site": [
+    {
+      "@name": "https://10fastfingers.com",
+      "@host": "10fastfingers.com",
+      "@port": "443",
+      "@ssl": "true",
+      "alerts": [
+        {
+          "pluginid": "40040",
+          "alertRef": "40040-1",
+          "alert": "CORS Header",
+          "name": "CORS Header",
+          "riskcode": "0",
+          "confidence": "3",
+          "riskdesc": "Info (High)",
+          "desc": "<p>Cross-Origin Resource Sharing (CORS) is an HTTP-header based mechanism that allows a server to indicate any other origins (domain, scheme, or port) than its own from which a browser should permit loading of resources. It relaxes the Same-Origin Policy (SOP).</p>",
+          "solution": "<p>If a web resource contains sensitive information, the origin should be properly specified in the Access-Control-Allow-Origin header. Only trusted websites needing this resource should be specified in this header, with the most secured protocol supported.</p>",
+          "reference": "<p>https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/CORS</p>",
+          "cweid": "942",
+          "wascid": "14",
+          "instances": [
+            {
+              "uri": "https://10fastfingers.com/cdn-cgi/rum",
+              "method": "POST",
+              "param": "",
+              "attack": "origin: https://EO2MzscG.com",
+              "evidence": ""
+            }
+          ],
+          "otherinfo": "<p>Cross-Origin Resource Sharing (CORS) is an HTTP-header based mechanism that allows a server to indicate any other origins (domain, scheme, or port) than its own from which a browser should permit loading of resources. It relaxes the Same-Origin Policy (SOP).</p>"
+        },
+        {
+          "pluginid": "40040",
+          "alertRef": "40040-1",
+          "alert": "CORS Header",
+          "name": "CORS Header",
+          "riskcode": "0",
+          "confidence": "3",
+          "riskdesc": "Info (High)",
+          "desc": "<p>Cross-Origin Resource Sharing (CORS) is an HTTP-header based mechanism that allows a server to indicate any other origins (domain, scheme, or port) than its own from which a browser should permit loading of resources. It relaxes the Same-Origin Policy (SOP).</p>",
+          "solution": "<p>If a web resource contains sensitive information, the origin should be properly specified in the Access-Control-Allow-Origin header. Only trusted websites needing this resource should be specified in this header, with the most secured protocol supported.</p>",
+          "reference": "<p>https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/CORS</p>",
+          "cweid": "942",
+          "wascid": "14",
+          "instances": [
+            {
+              "uri": "https://10fastfingers.com/cdn-cgi/rum",
+              "method": "POST",
+              "param": "",
+              "attack": "origin: https://EO2MzscG.com",
+              "evidence": "Access-Control-Allow-Origin: https://partner.example.com"
+            }
+          ],
+          "otherinfo": "<p>Cross-Origin Resource Sharing (CORS) is an HTTP-header based mechanism that allows a server to indicate any other origins (domain, scheme, or port) than its own from which a browser should permit loading of resources. It relaxes the Same-Origin Policy (SOP).</p>"
+        }
+      ]
+    }
+  ]
+}
