@@ -304,13 +304,8 @@ def is_http_500_response(evidence: str | None) -> bool:
     return _HTTP_500_STATUS_PATTERN.match(evidence) is not None
 
 
-# ZAP's "CORS Header" rule (active scanner 40040) reports the presence of CORS on a site
-# at informational risk. The alert records the scanner-injected "Origin" request header as
-# the attack and the observed "Access-Control-Allow-Origin" response header as the instance
-# evidence. When no ACAO line is recorded in the evidence, the finding does not demonstrate
-# that any CORS response header exists -- it only echoes the injected Origin request -- so
-# those alerts are false positives. Genuine alerts carry the observed ACAO header line as
-# evidence (e.g. "Access-Control-Allow-Origin: *").
+# Limit this compatibility filter to the reported ZAP 2.15.0 alert shape.
+# Newer rules can observe an ACAO header even when raw evidence extraction fails.
 def is_cors_header_without_acao_evidence(evidence: str | None) -> bool:
     """Whether a "CORS Header" alert records no observed Access-Control-Allow-Origin evidence.
 
@@ -478,8 +473,11 @@ def parse_results(results: dict[str, Any], scope_urls_regex: str | None = None):
                 ):
                     continue
 
-                if title == CORS_HEADER_TITLE and is_cors_header_without_acao_evidence(
-                    evidence=evidence
+                if (
+                    results.get("@version") == "2.15.0"
+                    and title == CORS_HEADER_TITLE
+                    and risk_rating_id == 0
+                    and is_cors_header_without_acao_evidence(evidence=evidence)
                 ):
                     continue
 

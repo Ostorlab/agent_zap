@@ -4,6 +4,7 @@ import json
 import pathlib
 import time
 
+import pytest
 from ostorlab.agent.mixins import agent_report_vulnerability_mixin as vuln_mixin
 
 from agent import result_parser
@@ -501,3 +502,22 @@ def testParseResults_whenCorsHeaderWithoutAcaoEvidence_shouldSuppress() -> None:
             vulnz[0].technical_detail
         )
         assert "EO2MzscG" in vulnz[0].technical_detail
+
+
+@pytest.mark.parametrize("version", ["2.16.0", "2.17.0", None])
+def testParseResults_whenCorsEvidenceIsEmptyOnOtherVersions_preservesAlerts(
+    version: str | None,
+) -> None:
+    """Missing extracted text does not disprove a parsed ACAO header."""
+    with (pathlib.Path(__file__).parent / "zap-cors-header-no-acao-output.json").open(
+        "r", encoding="utf-8"
+    ) as report:
+        results = json.load(report)
+    if version is None:
+        results.pop("@version")
+    else:
+        results["@version"] = version
+
+    findings = list(result_parser.parse_results(results))
+
+    assert len(findings) == 2
