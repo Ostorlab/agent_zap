@@ -50,6 +50,7 @@ SERVER_VERSION_INFO_LEAK_TITLE = (
     'Server Leaks Version Information via "Server" HTTP Response Header Field'
 )
 X_CONTENT_TYPE_OPTIONS_MISSING_TITLE = "X-Content-Type-Options Header Missing"
+CORS_HEADER_TITLE = "CORS Header"
 
 # ZAP's "Relative Path Confusion" rule (active scanner 10051) appends a random path
 # to the scanned URL and raises an alert when the response contains relative resource
@@ -303,6 +304,21 @@ def is_http_500_response(evidence: str | None) -> bool:
     return _HTTP_500_STATUS_PATTERN.match(evidence) is not None
 
 
+# Limit this compatibility filter to the reported ZAP 2.15.0 alert shape.
+# Newer rules can observe an ACAO header even when raw evidence extraction fails.
+def is_cors_header_without_acao_evidence(evidence: str | None) -> bool:
+    """Whether a "CORS Header" alert records no observed Access-Control-Allow-Origin evidence.
+
+    Args:
+        evidence: The raw ``evidence`` of the alert instance, i.e. the observed
+            "Access-Control-Allow-Origin" response header line.
+
+    Returns:
+        True when the instance carries no ACAO evidence line, False otherwise.
+    """
+    return evidence is None or evidence == ""
+
+
 def _build_technical_detail(
     title: str,
     target: str,
@@ -454,6 +470,14 @@ def parse_results(results: dict[str, Any], scope_urls_regex: str | None = None):
 
                 if title == INTEGER_OVERFLOW_TITLE and is_http_500_response(
                     evidence=evidence
+                ):
+                    continue
+
+                if (
+                    results.get("@version") == "2.15.0"
+                    and title == CORS_HEADER_TITLE
+                    and risk_rating_id == 0
+                    and is_cors_header_without_acao_evidence(evidence=evidence)
                 ):
                     continue
 
