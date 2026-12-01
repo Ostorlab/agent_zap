@@ -507,6 +507,7 @@ def testParseResults_whenCorsHeaderWithoutAcaoEvidence_shouldSuppress() -> None:
 def testIsHotjarAnalyticsStorageKey_whenHotjarKey_shouldReturnTrue() -> None:
     """Test detection of a Hotjar analytics identifier as a browser-storage key."""
     assert result_parser.is_hotjar_analytics_storage_key("hjActiveViewportIds") is True
+    assert result_parser.is_hotjar_analytics_storage_key("hjViewportId") is True
     assert (
         result_parser.is_hotjar_analytics_storage_key("_hjSessionUser_2738795") is True
     )
@@ -521,10 +522,37 @@ def testIsHotjarAnalyticsStorageKey_whenOtherKey_shouldReturnFalse() -> None:
     assert result_parser.is_hotjar_analytics_storage_key("") is False
 
 
+def testIsNullPlaceholderStorageValue_whenNullValue_shouldReturnTrue() -> None:
+    """Test detection of a literal ``null`` value in the rule's extra info."""
+    otherinfo = (
+        'The following data (key=value) was set: loginCredentials="null"\n'
+        "Note that this alert will only be raised once for each URL + key."
+    )
+    assert result_parser.is_null_placeholder_storage_value(otherinfo) is True
+    assert (
+        result_parser.is_null_placeholder_storage_value(
+            "The following data (key=value) was set: cart=null\n"
+            "Note that this alert will only be raised once for each URL + key."
+        )
+        is True
+    )
+
+
+def testIsNullPlaceholderStorageValue_whenRealValue_shouldReturnFalse() -> None:
+    """Test that a real stored value is not treated as a null placeholder."""
+    otherinfo = (
+        "The following data (key=value) was set: appSessionToken=a1b2c3d4e5f6g7h8\n"
+        "Note that this alert will only be raised once for each URL + key."
+    )
+    assert result_parser.is_null_placeholder_storage_value(otherinfo) is False
+    assert result_parser.is_null_placeholder_storage_value(None) is False
+    assert result_parser.is_null_placeholder_storage_value("") is False
+
+
 def testParseResults_whenInfoInStorageFlagsHotjarKey_shouldSuppressAnalyticsKey() -> (
     None
 ):
-    """Test that a Hotjar analytics browser-storage alert is suppressed while a genuine key is reported."""
+    """Test that Hotjar and null-placeholder browser-storage alerts are suppressed while a genuine key is reported."""
     with (
         pathlib.Path(__file__).parent / "zap-info-in-storage-hotjar-output.json"
     ).open("r", encoding="utf-8") as o:
@@ -537,6 +565,8 @@ def testParseResults_whenInfoInStorageFlagsHotjarKey_shouldSuppressAnalyticsKey(
         )
         assert "appSessionToken" in vulnz[0].technical_detail
         assert "hjActiveViewportIds" not in vulnz[0].technical_detail
+        assert "hjViewportId" not in vulnz[0].technical_detail
+        assert "loginCredentials" not in vulnz[0].technical_detail
 
 
 @pytest.mark.parametrize("version", ["2.16.0", "2.17.0", None])

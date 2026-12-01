@@ -310,10 +310,13 @@ def is_http_500_response(evidence: str | None) -> bool:
 # informational alert whenever a value is stored in the browser's localStorage or
 # sessionStorage, using the storage key as the instance param and "The following data
 # (key=value) was set: <key>=<value>" as the alert extra info. Hotjar's analytics
-# identifiers (session/user/viewport ids such as "hjActiveViewportIds" and "_hj*" keys)
-# are third-party tracking tokens, not user or secret data, so alerts reporting a Hotjar
-# storage key are false positives.
+# identifiers (session/user/viewport ids such as "hjActiveViewportIds", "hjViewportId" and
+# "_hj*" keys) are third-party tracking tokens, not user or secret data, so alerts
+# reporting a Hotjar storage key are false positives. A stored value that is literally the
+# string "null" is a placeholder, not data, so those alerts are false positives too.
 _HOTJAR_ANALYTICS_STORAGE_KEY_PREFIXES = ("_hj", "hj")
+
+_STORAGE_VALUE_SET_PATTERN = re.compile(r"was set:\s*[^=]+=(.*?)(?=\n|$)")
 
 
 def is_hotjar_analytics_storage_key(param: str | None) -> bool:
@@ -330,6 +333,26 @@ def is_hotjar_analytics_storage_key(param: str | None) -> bool:
         return False
     lowered = param.lower()
     return lowered.startswith(_HOTJAR_ANALYTICS_STORAGE_KEY_PREFIXES)
+
+
+def is_null_placeholder_storage_value(otherinfo: str | None) -> bool:
+    """Whether the alert's stored value is the literal string ``null``.
+
+    Args:
+        otherinfo: The raw ``otherinfo`` of the alert, which carries the
+            "The following data (key=value) was set: <key>=<value>" line.
+
+    Returns:
+        True when the stored value is ``null`` (with or without surrounding quotes, which
+        markdownify adds for string values), False otherwise.
+    """
+    if otherinfo is None:
+        return False
+    match = _STORAGE_VALUE_SET_PATTERN.search(otherinfo)
+    if match is None:
+        return False
+    value = match.group(1).strip().strip('"').strip("'").lower()
+    return value == "null"
 
 
 # Limit this compatibility filter to the reported ZAP 2.15.0 alert shape.
@@ -509,9 +532,12 @@ def parse_results(results: dict[str, Any], scope_urls_regex: str | None = None):
                 ):
                     continue
 
-                if title.startswith(
-                    INFORMATION_IN_STORAGE_TITLE_PREFIX
-                ) and is_hotjar_analytics_storage_key(param=param):
+                if title.startswith(INFORMATION_IN_STORAGE_TITLE_PREFIX) and (
+                    is_hotjar_analytics_storage_key(param=param)
+                    or is_null_placeholder_storage_value(
+                        otherinfo=alert.get("otherinfo")
+                    )
+                ):
                     continue
 
                 technical_detail = _build_technical_detail(
