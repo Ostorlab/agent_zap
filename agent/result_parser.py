@@ -51,6 +51,7 @@ SERVER_VERSION_INFO_LEAK_TITLE = (
 )
 X_CONTENT_TYPE_OPTIONS_MISSING_TITLE = "X-Content-Type-Options Header Missing"
 CORS_HEADER_TITLE = "CORS Header"
+INFORMATION_IN_STORAGE_TITLE_PREFIX = "Information Disclosure - Information in Browser"
 
 # ZAP's "Relative Path Confusion" rule (active scanner 10051) appends a random path
 # to the scanned URL and raises an alert when the response contains relative resource
@@ -304,6 +305,33 @@ def is_http_500_response(evidence: str | None) -> bool:
     return _HTTP_500_STATUS_PATTERN.match(evidence) is not None
 
 
+# ZAP's "Information Disclosure - Information in Browser <storage>" alerts come from the
+# client add-on rule InformationInStorageScanRule (plugin id 120000). The rule raises one
+# informational alert whenever a value is stored in the browser's localStorage or
+# sessionStorage, using the storage key as the instance param and "The following data
+# (key=value) was set: <key>=<value>" as the alert extra info. Hotjar's analytics
+# identifiers (session/user/viewport ids such as "hjActiveViewportIds" and "_hj*" keys)
+# are third-party tracking tokens, not user or secret data, so alerts reporting a Hotjar
+# storage key are false positives.
+_HOTJAR_ANALYTICS_STORAGE_KEY_PREFIXES = ("_hj", "hj")
+
+
+def is_hotjar_analytics_storage_key(param: str | None) -> bool:
+    """Whether the alert's storage key is a Hotjar analytics identifier.
+
+    Args:
+        param: The alert instance's param, i.e. the browser-storage key the rule reports.
+
+    Returns:
+        True when the storage key starts with Hotjar's analytics prefixes (``_hj`` or
+        ``hj``, e.g. ``hjActiveViewportIds``), False otherwise.
+    """
+    if param is None:
+        return False
+    lowered = param.lower()
+    return lowered.startswith(_HOTJAR_ANALYTICS_STORAGE_KEY_PREFIXES)
+
+
 # Limit this compatibility filter to the reported ZAP 2.15.0 alert shape.
 # Newer rules can observe an ACAO header even when raw evidence extraction fails.
 def is_cors_header_without_acao_evidence(evidence: str | None) -> bool:
@@ -479,6 +507,11 @@ def parse_results(results: dict[str, Any], scope_urls_regex: str | None = None):
                     and risk_rating_id == 0
                     and is_cors_header_without_acao_evidence(evidence=evidence)
                 ):
+                    continue
+
+                if title.startswith(
+                    INFORMATION_IN_STORAGE_TITLE_PREFIX
+                ) and is_hotjar_analytics_storage_key(param=param):
                     continue
 
                 technical_detail = _build_technical_detail(

@@ -504,6 +504,41 @@ def testParseResults_whenCorsHeaderWithoutAcaoEvidence_shouldSuppress() -> None:
         assert "EO2MzscG" in vulnz[0].technical_detail
 
 
+def testIsHotjarAnalyticsStorageKey_whenHotjarKey_shouldReturnTrue() -> None:
+    """Test detection of a Hotjar analytics identifier as a browser-storage key."""
+    assert result_parser.is_hotjar_analytics_storage_key("hjActiveViewportIds") is True
+    assert (
+        result_parser.is_hotjar_analytics_storage_key("_hjSessionUser_2738795") is True
+    )
+    assert result_parser.is_hotjar_analytics_storage_key("_hjLocalStorageTest") is True
+
+
+def testIsHotjarAnalyticsStorageKey_whenOtherKey_shouldReturnFalse() -> None:
+    """Test that an application storage key is not treated as a Hotjar analytics identifier."""
+    assert result_parser.is_hotjar_analytics_storage_key("appSessionToken") is False
+    assert result_parser.is_hotjar_analytics_storage_key("access_token") is False
+    assert result_parser.is_hotjar_analytics_storage_key(None) is False
+    assert result_parser.is_hotjar_analytics_storage_key("") is False
+
+
+def testParseResults_whenInfoInStorageFlagsHotjarKey_shouldSuppressAnalyticsKey() -> (
+    None
+):
+    """Test that a Hotjar analytics browser-storage alert is suppressed while a genuine key is reported."""
+    with (
+        pathlib.Path(__file__).parent / "zap-info-in-storage-hotjar-output.json"
+    ).open("r", encoding="utf-8") as o:
+        results = json.load(o)
+        vulnz = list(result_parser.parse_results(results))
+        assert len(vulnz) == 1
+        assert (
+            vulnz[0].entry.title
+            == "Information Disclosure - Information in Browser localStorage"
+        )
+        assert "appSessionToken" in vulnz[0].technical_detail
+        assert "hjActiveViewportIds" not in vulnz[0].technical_detail
+
+
 @pytest.mark.parametrize("version", ["2.16.0", "2.17.0", None])
 def testParseResults_whenCorsEvidenceIsEmptyOnOtherVersions_preservesAlerts(
     version: str | None,
