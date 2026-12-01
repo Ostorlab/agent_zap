@@ -521,3 +521,31 @@ def testParseResults_whenCorsEvidenceIsEmptyOnOtherVersions_preservesAlerts(
     findings = list(result_parser.parse_results(results))
 
     assert len(findings) == 2
+
+
+def testIsPublicCdnCacheHit_whenCloudFrontEvidence_shouldReturnTrue() -> None:
+    """Test detection of a public CDN (CloudFront) cache hit in the alert evidence."""
+    assert result_parser.is_public_cdn_cache_hit("Hit from cloudfront") is True
+    assert result_parser.is_public_cdn_cache_hit("Miss from cloudfront") is True
+    assert result_parser.is_public_cdn_cache_hit("HIT from CLOUDFRONT") is True
+
+
+def testIsPublicCdnCacheHit_whenSharedProxyCacheEvidence_shouldReturnFalse() -> None:
+    """Test that a genuine shared/proxy cache hit is not treated as a public CDN cache."""
+    assert result_parser.is_public_cdn_cache_hit("Age: 5982") is False
+    assert result_parser.is_public_cdn_cache_hit("HIT from cache.kolich.local") is False
+    assert result_parser.is_public_cdn_cache_hit("") is False
+    assert result_parser.is_public_cdn_cache_hit(None) is False
+
+
+def testParseResults_whenRetrievedFromCacheIsPublicCdn_shouldSuppressCdnCache() -> None:
+    """Test that a public CDN cache hit is suppressed while a genuine shared-cache one is reported."""
+    with (
+        pathlib.Path(__file__).parent / "zap-retrieved-from-cache-cdn-output.json"
+    ).open("r", encoding="utf-8") as o:
+        results = json.load(o)
+        vulnz = list(result_parser.parse_results(results))
+        assert len(vulnz) == 1
+        assert vulnz[0].entry.title == "Retrieved from Cache"
+        assert "Age: 5982" in vulnz[0].technical_detail
+        assert "Hit from cloudfront" not in vulnz[0].technical_detail

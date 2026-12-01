@@ -51,6 +51,7 @@ SERVER_VERSION_INFO_LEAK_TITLE = (
 )
 X_CONTENT_TYPE_OPTIONS_MISSING_TITLE = "X-Content-Type-Options Header Missing"
 CORS_HEADER_TITLE = "CORS Header"
+RETRIEVED_FROM_CACHE_TITLE = "Retrieved from Cache"
 
 # ZAP's "Relative Path Confusion" rule (active scanner 10051) appends a random path
 # to the scanned URL and raises an alert when the response contains relative resource
@@ -304,6 +305,33 @@ def is_http_500_response(evidence: str | None) -> bool:
     return _HTTP_500_STATUS_PATTERN.match(evidence) is not None
 
 
+# ZAP's "Retrieved from Cache" rule (passive scanner 10050, RetrievedFromCacheScanRule)
+# raises whenever the response carries an "X-Cache" header with a "HIT" value or a valid
+# non-negative "Age" header, on the premise that content served from a *shared* cache
+# (typically a proxy cache on a corporate/educational local network) may leak
+# user-specific or sensitive data. A public CDN such as Amazon CloudFront serves the
+# same public response to every user (e.g. an unauthenticated landing page whose
+# "X-Cache" value is "Hit from cloudfront"); there is no user-specific or private
+# content in that cache, so those alerts are false positives.
+_CLOUDFRONT_CDN_MARKER = "cloudfront"
+
+
+def is_public_cdn_cache_hit(evidence: str | None) -> bool:
+    """Whether the alert's evidence identifies a public CDN (CloudFront) cache hit.
+
+    Args:
+        evidence: The raw ``evidence`` of the alert instance, i.e. the "X-Cache" header
+            value reported by the rule (e.g. ``"Hit from cloudfront"``).
+
+    Returns:
+        True when the evidence names CloudFront (a public CDN serving a public response),
+        False otherwise.
+    """
+    if evidence is None:
+        return False
+    return _CLOUDFRONT_CDN_MARKER in evidence.lower()
+
+
 # Limit this compatibility filter to the reported ZAP 2.15.0 alert shape.
 # Newer rules can observe an ACAO header even when raw evidence extraction fails.
 def is_cors_header_without_acao_evidence(evidence: str | None) -> bool:
@@ -478,6 +506,11 @@ def parse_results(results: dict[str, Any], scope_urls_regex: str | None = None):
                     and title == CORS_HEADER_TITLE
                     and risk_rating_id == 0
                     and is_cors_header_without_acao_evidence(evidence=evidence)
+                ):
+                    continue
+
+                if title == RETRIEVED_FROM_CACHE_TITLE and is_public_cdn_cache_hit(
+                    evidence=evidence
                 ):
                     continue
 
