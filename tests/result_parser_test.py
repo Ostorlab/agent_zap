@@ -504,6 +504,112 @@ def testParseResults_whenCorsHeaderWithoutAcaoEvidence_shouldSuppress() -> None:
         assert "EO2MzscG" in vulnz[0].technical_detail
 
 
+def testIsHotjarAnalyticsStorageKey_whenHotjarKey_shouldReturnTrue() -> None:
+    """Test detection of a Hotjar analytics identifier as a browser-storage key."""
+    assert result_parser.is_hotjar_analytics_storage_key("hjActiveViewportIds") is True
+    assert result_parser.is_hotjar_analytics_storage_key("hjViewportId") is True
+    assert (
+        result_parser.is_hotjar_analytics_storage_key("_hjSessionUser_2738795") is True
+    )
+    assert result_parser.is_hotjar_analytics_storage_key("_hjLocalStorageTest") is True
+
+
+def testIsHotjarAnalyticsStorageKey_whenOtherKey_shouldReturnFalse() -> None:
+    """Test that an application storage key is not treated as a Hotjar analytics identifier."""
+    assert result_parser.is_hotjar_analytics_storage_key("appSessionToken") is False
+    assert result_parser.is_hotjar_analytics_storage_key("access_token") is False
+    assert result_parser.is_hotjar_analytics_storage_key(None) is False
+    assert result_parser.is_hotjar_analytics_storage_key("") is False
+
+
+def testIsNullPlaceholderStorageValue_whenNullValue_shouldReturnTrue() -> None:
+    """Test detection of a literal ``null`` value in the rule's extra info."""
+    otherinfo = (
+        'The following data (key=value) was set: loginCredentials="null"\n'
+        "Note that this alert will only be raised once for each URL + key."
+    )
+    assert (
+        result_parser.is_null_placeholder_storage_value(otherinfo, "loginCredentials")
+        is True
+    )
+    assert (
+        result_parser.is_null_placeholder_storage_value(
+            "The following data (key=value) was set: cart=null\n"
+            "Note that this alert will only be raised once for each URL + key.",
+            "cart",
+        )
+        is True
+    )
+
+
+def testIsNullPlaceholderStorageValue_whenRealValue_shouldReturnFalse() -> None:
+    """Test that a real stored value is not treated as a null placeholder."""
+    otherinfo = (
+        "The following data (key=value) was set: appSessionToken=a1b2c3d4e5f6g7h8\n"
+        "Note that this alert will only be raised once for each URL + key."
+    )
+    assert (
+        result_parser.is_null_placeholder_storage_value(otherinfo, "appSessionToken")
+        is False
+    )
+    assert result_parser.is_null_placeholder_storage_value(None, "key") is False
+    assert result_parser.is_null_placeholder_storage_value("", "key") is False
+
+
+@pytest.mark.parametrize(
+    "param,expected",
+    [
+        ("loginCredentials", True),
+        ("appSessionToken", False),
+        ("missing", False),
+        (None, False),
+    ],
+)
+def testIsNullPlaceholderStorageValue_whenMetadataHasMultipleKeys_matchesInstance(
+    param: str | None, expected: bool
+) -> None:
+    otherinfo = (
+        "The following data (key=value) was set: appSessionToken=real-token\n"
+        "The following data (key=value) was set: loginCredentials=&quot;null&quot;\n"
+    )
+
+    assert result_parser.is_null_placeholder_storage_value(otherinfo, param) is expected
+
+
+def testParseResults_whenInfoInStorageFlagsHotjarKey_shouldSuppressAnalyticsKey() -> (
+    None
+):
+    """Test that Hotjar and null-placeholder browser-storage alerts are suppressed while a genuine key is reported."""
+    with (
+        pathlib.Path(__file__).parent / "zap-info-in-storage-hotjar-output.json"
+    ).open("r", encoding="utf-8") as o:
+        results = json.load(o)
+        vulnz = list(result_parser.parse_results(results))
+        assert len(vulnz) == 1
+        assert (
+            vulnz[0].entry.title
+            == "Information Disclosure - Information in Browser localStorage"
+        )
+        assert json.loads(vulnz[0].dna)["param"] == "appSessionToken"
+
+
+def testParseResults_whenSensitiveStorageHasHotjarKey_shouldRetainFinding() -> None:
+    with (
+        pathlib.Path(__file__).parent / "zap-info-in-storage-hotjar-output.json"
+    ).open("r", encoding="utf-8") as report:
+        results = json.load(report)
+    alert = results["site"][0]["alerts"][1]
+    alert["name"] = (
+        "Information Disclosure - Sensitive Information in Browser sessionStorage"
+    )
+    results["site"][0]["alerts"] = [alert]
+
+    findings = list(result_parser.parse_results(results))
+
+    assert len(findings) == 1
+    assert json.loads(findings[0].dna)["param"] == "hjViewportId"
+
+
 @pytest.mark.parametrize("version", ["2.16.0", "2.17.0", None])
 def testParseResults_whenCorsEvidenceIsEmptyOnOtherVersions_preservesAlerts(
     version: str | None,

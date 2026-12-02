@@ -1,0 +1,76 @@
+{
+  "@version": "2.15.0",
+  "@generated": "Tue, 01 Dec 2026 00:00:00",
+  "site": [
+    {
+      "@name": "https://app.fourthfrontier.com",
+      "@host": "app.fourthfrontier.com",
+      "@port": "443",
+      "@ssl": "true",
+      "alerts": [
+        {
+          "pluginid": "120000",
+          "alertRef": "120000-1",
+          "alert": "Information Disclosure - Information in Browser localStorage",
+          "name": "Information Disclosure - Information in Browser localStorage",
+          "riskcode": "0",
+          "confidence": "3",
+          "riskdesc": "Informational (High)",
+          "desc": "<p>Information was stored in browser localStorage.\nThis is not unusual or necessarily unsafe - this informational alert has been raised to help you get a better understanding of what this app is doing. For more details see the Client tabs - this information was set directly in the browser and will therefore not necessarily appear in this form in any HTTP(S) messages.</p>",
+          "solution": "<p>This is an informational alert and no action is necessary.</p>",
+          "reference": "",
+          "cweid": "359",
+          "wascid": "13",
+          "instances": [
+            {
+              "uri": "https://app.fourthfrontier.com/#/login",
+              "method": "GET",
+              "param": "loginCredentials",
+              "attack": "",
+              "evidence": ""
+            },
+            {
+              "uri": "https://app.fourthfrontier.com/#/login",
+              "method": "GET",
+              "param": "appSessionToken",
+              "attack": "",
+              "evidence": ""
+            },
+            {
+              "uri": "https://app.fourthfrontier.com/#/login",
+              "method": "GET",
+              "param": "hjActiveViewportIds",
+              "attack": "",
+              "evidence": ""
+            }
+          ],
+          "otherinfo": "The following data (key=value) was set: loginCredentials=\"null\"\nNote that this alert will only be raised once for each URL + key.\nThe following data (key=value) was set: appSessionToken=a1b2c3d4e5f6g7h8\nNote that this alert will only be raised once for each URL + key.\nThe following data (key=value) was set: hjActiveViewportIds=[{\"id\":\"c54df70b-01fe-4c29-b836-4669a82c07a8\",\"expireTimestamp\":1795500363455}]\nNote that this alert will only be raised once for each URL + key."
+        },
+        {
+          "pluginid": "120000",
+          "alertRef": "120000-2",
+          "alert": "Information Disclosure - Information in Browser sessionStorage",
+          "name": "Information Disclosure - Information in Browser sessionStorage",
+          "riskcode": "0",
+          "confidence": "3",
+          "riskdesc": "Informational (High)",
+          "desc": "<p>Information was stored in browser sessionStorage.\nThis is not unusual or necessarily unsafe - this informational alert has been raised to help you get a better understanding of what this app is doing. For more details see the Client tabs - this information was set directly in the browser and will therefore not necessarily appear in this form in any HTTP(S) messages.</p>",
+          "solution": "<p>This is an informational alert and no action is necessary.</p>",
+          "reference": "",
+          "cweid": "359",
+          "wascid": "13",
+          "instances": [
+            {
+              "uri": "https://app.fourthfrontier.com/#/login",
+              "method": "GET",
+              "param": "hjViewportId",
+              "attack": "",
+              "evidence": ""
+            }
+          ],
+          "otherinfo": "The following data (key=value) was set: hjViewportId=c54df70b-01fe-4c29-b836-4669a82c07a8\nNote that this alert will only be raised once for each URL + key."
+        }
+      ]
+    }
+  ]
+}

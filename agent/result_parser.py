@@ -1,6 +1,7 @@
 """Module to parse zap json results."""
 
 import dataclasses
+import html
 import json
 import re
 import time
@@ -51,6 +52,7 @@ SERVER_VERSION_INFO_LEAK_TITLE = (
 )
 X_CONTENT_TYPE_OPTIONS_MISSING_TITLE = "X-Content-Type-Options Header Missing"
 CORS_HEADER_TITLE = "CORS Header"
+INFORMATION_IN_STORAGE_TITLE_PREFIX = "Information Disclosure - Information in Browser"
 RETRIEVED_FROM_CACHE_TITLE = "Retrieved from Cache"
 DANGEROUS_JS_FUNCTIONS_TITLE = "Dangerous JS Functions"
 
@@ -306,6 +308,58 @@ def is_http_500_response(evidence: str | None) -> bool:
     return _HTTP_500_STATUS_PATTERN.match(evidence) is not None
 
 
+# ZAP's "Information Disclosure - Information in Browser <storage>" alerts come from the
+# client add-on rule InformationInStorageScanRule (plugin id 120000). The rule raises one
+# informational alert whenever a value is stored in the browser's localStorage or
+# sessionStorage, using the storage key as the instance param and "The following data
+# (key=value) was set: <key>=<value>" as the alert extra info. Hotjar's analytics
+# identifiers (session/user/viewport ids such as "hjActiveViewportIds", "hjViewportId" and
+# "_hj*" keys) are third-party tracking tokens, not user or secret data, so alerts
+# reporting a Hotjar storage key are false positives. A stored value that is literally the
+# string "null" is a placeholder, not data, so those alerts are false positives too.
+_HOTJAR_ANALYTICS_STORAGE_KEY_PREFIXES = ("_hj", "hj")
+
+_STORAGE_VALUE_SET_PATTERN = re.compile(r"was set:[ \t]*([^=\n]+)=(.*?)(?=\n|$)")
+
+
+def is_hotjar_analytics_storage_key(param: str | None) -> bool:
+    """Whether the alert's storage key is a Hotjar analytics identifier.
+
+    Args:
+        param: The alert instance's param, i.e. the browser-storage key the rule reports.
+
+    Returns:
+        True when the storage key starts with Hotjar's analytics prefixes (``_hj`` or
+        ``hj``, e.g. ``hjActiveViewportIds``), False otherwise.
+    """
+    if param is None:
+        return False
+    lowered = param.lower()
+    return lowered.startswith(_HOTJAR_ANALYTICS_STORAGE_KEY_PREFIXES)
+
+
+def is_null_placeholder_storage_value(otherinfo: str | None, param: str | None) -> bool:
+    """Whether the alert's stored value is the literal string ``null``.
+
+    Args:
+        otherinfo: The raw alert metadata, which can contain several key/value lines.
+        param: The current instance's storage key.
+
+    Returns:
+        True when the stored value is ``null`` (with or without surrounding quotes, which
+        markdownify adds for string values), False otherwise.
+    """
+    if otherinfo is None or param is None or param == "":
+        return False
+    for match in _STORAGE_VALUE_SET_PATTERN.finditer(otherinfo):
+        if html.unescape(match.group(1)).strip() != param:
+            continue
+        value = html.unescape(match.group(2)).strip().strip('"').strip("'").lower()
+        if value == "null":
+            return True
+    return False
+
+
 # ZAP's "Retrieved from Cache" rule (passive scanner 10050, RetrievedFromCacheScanRule)
 # raises whenever the response carries an "X-Cache" header with a "HIT" value or a valid
 # non-negative "Age" header, on the premise that content served from a *shared* cache
@@ -533,6 +587,14 @@ def parse_results(results: dict[str, Any], scope_urls_regex: str | None = None):
                     and title == CORS_HEADER_TITLE
                     and risk_rating_id == 0
                     and is_cors_header_without_acao_evidence(evidence=evidence)
+                ):
+                    continue
+
+                if title.startswith(INFORMATION_IN_STORAGE_TITLE_PREFIX) and (
+                    is_hotjar_analytics_storage_key(param=param)
+                    or is_null_placeholder_storage_value(
+                        otherinfo=alert.get("otherinfo"), param=param
+                    )
                 ):
                     continue
 
