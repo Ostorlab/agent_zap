@@ -52,6 +52,7 @@ SERVER_VERSION_INFO_LEAK_TITLE = (
 X_CONTENT_TYPE_OPTIONS_MISSING_TITLE = "X-Content-Type-Options Header Missing"
 CORS_HEADER_TITLE = "CORS Header"
 RETRIEVED_FROM_CACHE_TITLE = "Retrieved from Cache"
+DANGEROUS_JS_FUNCTIONS_TITLE = "Dangerous JS Functions"
 
 # ZAP's "Relative Path Confusion" rule (active scanner 10051) appends a random path
 # to the scanned URL and raises an alert when the response contains relative resource
@@ -347,6 +348,32 @@ def is_cors_header_without_acao_evidence(evidence: str | None) -> bool:
     return evidence is None or evidence == ""
 
 
+# ZAP's "Dangerous JS Functions" rule (passive scanner 10110, JsFunctionScanRule) scans
+# HTML <script> elements and the bodies of JavaScript responses for dangerous function
+# tokens (eval, $eval, trustAsHtml, bypassSecurityTrust*, ...) and raises an alert whenever
+# one appears. The alert evidence is only the bare matched token (e.g. "eval("), with no
+# data flow, reachability or untrusted input shown. Bundlers and runtimes (Vue, webpack, ...)
+# routinely emit these tokens inside minified page bundles, so a token found in a standalone
+# JavaScript bundle file does not demonstrate dangerous use: those alerts are false
+# positives. Tokens inside an HTML page's inline <script> elements still report.
+_JS_BUNDLE_PATH_PATTERN = re.compile(r"\.(?:js|mjs|cjs)$", re.IGNORECASE)
+
+
+def is_js_bundle_uri(uri: str | None) -> bool:
+    """Whether the alert's URI points at a standalone JavaScript bundle file.
+
+    Args:
+        uri: The raw ``uri`` of the alert instance, as produced by the ZAP rule.
+
+    Returns:
+        True when the URI path names a bundled JavaScript file (``.js``, ``.mjs`` or
+        ``.cjs``), False otherwise.
+    """
+    if uri is None or uri == "":
+        return False
+    return _JS_BUNDLE_PATH_PATTERN.search(parse.urlparse(uri).path) is not None
+
+
 def _build_technical_detail(
     title: str,
     target: str,
@@ -512,6 +539,9 @@ def parse_results(results: dict[str, Any], scope_urls_regex: str | None = None):
                 if title == RETRIEVED_FROM_CACHE_TITLE and is_public_cdn_cache_hit(
                     evidence=evidence
                 ):
+                    continue
+
+                if title == DANGEROUS_JS_FUNCTIONS_TITLE and is_js_bundle_uri(uri=uri):
                     continue
 
                 technical_detail = _build_technical_detail(

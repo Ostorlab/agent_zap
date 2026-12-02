@@ -523,6 +523,58 @@ def testParseResults_whenCorsEvidenceIsEmptyOnOtherVersions_preservesAlerts(
     assert len(findings) == 2
 
 
+def testIsJsBundleUri_whenJavaScriptBundle_shouldReturnTrue() -> None:
+    """Test detection of a standalone JavaScript bundle file in the alert URI."""
+    assert (
+        result_parser.is_js_bundle_uri(
+            "https://app.fourthfrontier.com/js/src_pages_forgotpassword_vue.1792659162333.js"
+        )
+        is True
+    )
+    assert (
+        result_parser.is_js_bundle_uri("https://example.com/assets/app.js?version=42")
+        is True
+    )
+    assert (
+        result_parser.is_js_bundle_uri("https://example.com/assets/vendor.mjs") is True
+    )
+    assert (
+        result_parser.is_js_bundle_uri("https://example.com/server/module.cjs") is True
+    )
+
+
+def testIsJsBundleUri_whenHtmlOrOtherResource_shouldReturnFalse() -> None:
+    """Test that an HTML page or a non-JavaScript resource is not treated as a bundle."""
+    assert result_parser.is_js_bundle_uri("https://app.fourthfrontier.com/") is False
+    assert (
+        result_parser.is_js_bundle_uri("https://app.fourthfrontier.com/login") is False
+    )
+    assert result_parser.is_js_bundle_uri("https://example.com/static/app.css") is False
+    assert (
+        result_parser.is_js_bundle_uri("https://example.com/static/app.js.map") is False
+    )
+    assert result_parser.is_js_bundle_uri(None) is False
+    assert result_parser.is_js_bundle_uri("") is False
+
+
+def testParseResults_whenDangerousJsFunctionsTokenInBundle_shouldSuppressBundle() -> (
+    None
+):
+    """Test that a Dangerous JS Functions alert on a bundled JS file is suppressed while an inline-script one is reported."""
+    with (
+        pathlib.Path(__file__).parent / "zap-dangerous-js-functions-bundle-output.json"
+    ).open("r", encoding="utf-8") as o:
+        results = json.load(o)
+        vulnz = list(result_parser.parse_results(results))
+        assert len(vulnz) == 1
+        assert vulnz[0].entry.title == "Dangerous JS Functions"
+        assert "https://app.fourthfrontier.com/" in vulnz[0].technical_detail
+        assert (
+            "https://app.fourthfrontier.com/js/src_pages_forgotpassword_vue.1792659162333.js"
+            not in vulnz[0].technical_detail
+        )
+
+
 def testIsPublicCdnCacheHit_whenCloudFrontEvidence_shouldReturnTrue() -> None:
     """Test detection of a public CDN (CloudFront) cache hit in the alert evidence."""
     assert result_parser.is_public_cdn_cache_hit("Hit from cloudfront") is True
