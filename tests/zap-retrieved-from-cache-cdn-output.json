@@ -1,0 +1,62 @@
+{
+  "@version": "2.15.0",
+  "@generated": "Sat, 28 Nov 2026 00:00:00",
+  "site": [
+    {
+      "@name": "https://app.fourthfrontier.com",
+      "@host": "app.fourthfrontier.com",
+      "@port": "443",
+      "@ssl": "true",
+      "alerts": [
+        {
+          "pluginid": "10050",
+          "alertRef": "10050",
+          "alert": "Retrieved from Cache",
+          "name": "Retrieved from Cache",
+          "riskcode": "0",
+          "confidence": "2",
+          "riskdesc": "Informational (Medium)",
+          "desc": "<p>The content was retrieved from a shared cache. If the response data is sensitive, personal or user-specific, this may result in sensitive information being leaked. In some cases, this may even result in a user gaining complete control of the session of another user, depending on the configuration of the caching components in use in their environment. This is primarily an issue where caching servers such as \"proxy\" caches are configured on the local network. This configuration is typically found in corporate or educational environments, for instance. </p>",
+          "solution": "<p>Validate that the response does not contain sensitive, personal or user unique information. If it does, consider the use of the following HTTP response headers, to limit, or prevent the content being stored and retrieved from the cache:  * `Cache-Control: no-cache`  * `Cache-Control: no-store`  * `Cache-Control: private`  * `Pragma: no-cache`  * `Expires: 0`  Use the following header to ensure that content is served in the correct format.  * `Content-Security-Policy`  https://owasp.org/www-project-web-security-testing-guide/v41/4-Web_Application_Security_Testing/04-Authentication_Testing/06-Testing_for_Browser_Cache_Weaknesses.html</p>",
+          "reference": "<p>https://owasp.org/www-project-web-security-testing-guide/v41/4-Web_Application_Security_Testing/04-Authentication_Testing/06-Testing_for_Browser_Cache_Weaknesses.html</p>",
+          "cweid": "525",
+          "wascid": "13",
+          "instances": [
+            {
+              "uri": "https://app.fourthfrontier.com/",
+              "method": "GET",
+              "param": "",
+              "attack": "",
+              "evidence": "Hit from cloudfront"
+            }
+          ],
+          "otherinfo": ""
+        },
+        {
+          "pluginid": "10050",
+          "alertRef": "10050",
+          "alert": "Retrieved from Cache",
+          "name": "Retrieved from Cache",
+          "riskcode": "0",
+          "confidence": "2",
+          "riskdesc": "Informational (Medium)",
+          "desc": "<p>The content was retrieved from a shared cache. If the response data is sensitive, personal or user-specific, this may result in sensitive information being leaked. In some cases, this may even result in a user gaining complete control of the session of another user, depending on the configuration of the caching components in use in their environment. This is primarily an issue where caching servers such as \"proxy\" caches are configured on the local network. This configuration is typically found in corporate or educational environments, for instance. </p>",
+          "solution": "<p>Validate that the response does not contain sensitive, personal or user unique information. If it does, consider the use of the following HTTP response headers, to limit, or prevent the content being stored and retrieved from the cache:  * `Cache-Control: no-cache`  * `Cache-Control: no-store`  * `Cache-Control: private`  * `Pragma: no-cache`  * `Expires: 0`  Use the following header to ensure that content is served in the correct format.  * `Content-Security-Policy`  https://owasp.org/www-project-web-security-testing-guide/v41/4-Web_Application_Security_Testing/04-Authentication_Testing/06-Testing_for_Browser_Cache_Weaknesses.html</p>",
+          "reference": "<p>https://owasp.org/www-project-web-security-testing-guide/v41/4-Web_Application_Security_Testing/04-Authentication_Testing/06-Testing_for_Browser_Cache_Weaknesses.html</p>",
+          "cweid": "525",
+          "wascid": "13",
+          "instances": [
+            {
+              "uri": "https://app.fourthfrontier.com/account",
+              "method": "GET",
+              "param": "",
+              "attack": "",
+              "evidence": "Age: 5982"
+            }
+          ],
+          "otherinfo": ""
+        }
+      ]
+    }
+  ]
+}
