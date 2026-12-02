@@ -1,0 +1,62 @@
+{
+  "@version": "2.15.0",
+  "@generated": "Tue, 24 Nov 2026 00:00:00",
+  "site": [
+    {
+      "@name": "https://app.fourthfrontier.com",
+      "@host": "app.fourthfrontier.com",
+      "@port": "443",
+      "@ssl": "true",
+      "alerts": [
+        {
+          "pluginid": "10110",
+          "alertRef": "10110",
+          "alert": "Dangerous JS Functions",
+          "name": "Dangerous JS Functions",
+          "riskcode": "0",
+          "confidence": "1",
+          "riskdesc": "Low (Low)",
+          "desc": "<p>A dangerous JS function seems to be in use that would leave the site vulnerable.</p>",
+          "solution": "<p>See the references for security advice on the use of these functions.</p>",
+          "reference": "<p>https://v17.angular.io/guide/security</p>",
+          "cweid": "749",
+          "wascid": "20",
+          "instances": [
+            {
+              "uri": "https://app.fourthfrontier.com/js/src_pages_forgotpassword_vue.1792659162333.js",
+              "method": "GET",
+              "param": "",
+              "attack": "",
+              "evidence": "eval("
+            }
+          ],
+          "otherinfo": ""
+        },
+        {
+          "pluginid": "10110",
+          "alertRef": "10110",
+          "alert": "Dangerous JS Functions",
+          "name": "Dangerous JS Functions",
+          "riskcode": "0",
+          "confidence": "1",
+          "riskdesc": "Low (Low)",
+          "desc": "<p>A dangerous JS function seems to be in use that would leave the site vulnerable.</p>",
+          "solution": "<p>See the references for security advice on the use of these functions.</p>",
+          "reference": "<p>https://v17.angular.io/guide/security</p>",
+          "cweid": "749",
+          "wascid": "20",
+          "instances": [
+            {
+              "uri": "https://app.fourthfrontier.com/",
+              "method": "GET",
+              "param": "",
+              "attack": "",
+              "evidence": "eval("
+            }
+          ],
+          "otherinfo": ""
+        }
+      ]
+    }
+  ]
+}

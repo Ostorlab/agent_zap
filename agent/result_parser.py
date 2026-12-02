@@ -53,6 +53,8 @@ SERVER_VERSION_INFO_LEAK_TITLE = (
 X_CONTENT_TYPE_OPTIONS_MISSING_TITLE = "X-Content-Type-Options Header Missing"
 CORS_HEADER_TITLE = "CORS Header"
 INFORMATION_IN_STORAGE_TITLE_PREFIX = "Information Disclosure - Information in Browser"
+RETRIEVED_FROM_CACHE_TITLE = "Retrieved from Cache"
+DANGEROUS_JS_FUNCTIONS_TITLE = "Dangerous JS Functions"
 
 # ZAP's "Relative Path Confusion" rule (active scanner 10051) appends a random path
 # to the scanned URL and raises an alert when the response contains relative resource
@@ -358,6 +360,33 @@ def is_null_placeholder_storage_value(otherinfo: str | None, param: str | None) 
     return False
 
 
+# ZAP's "Retrieved from Cache" rule (passive scanner 10050, RetrievedFromCacheScanRule)
+# raises whenever the response carries an "X-Cache" header with a "HIT" value or a valid
+# non-negative "Age" header, on the premise that content served from a *shared* cache
+# (typically a proxy cache on a corporate/educational local network) may leak
+# user-specific or sensitive data. A public CDN such as Amazon CloudFront serves the
+# same public response to every user (e.g. an unauthenticated landing page whose
+# "X-Cache" value is "Hit from cloudfront"); there is no user-specific or private
+# content in that cache, so those alerts are false positives.
+_CLOUDFRONT_CDN_MARKER = "cloudfront"
+
+
+def is_public_cdn_cache_hit(evidence: str | None) -> bool:
+    """Whether the alert's evidence identifies a public CDN (CloudFront) cache hit.
+
+    Args:
+        evidence: The raw ``evidence`` of the alert instance, i.e. the "X-Cache" header
+            value reported by the rule (e.g. ``"Hit from cloudfront"``).
+
+    Returns:
+        True when the evidence names CloudFront (a public CDN serving a public response),
+        False otherwise.
+    """
+    if evidence is None:
+        return False
+    return _CLOUDFRONT_CDN_MARKER in evidence.lower()
+
+
 # Limit this compatibility filter to the reported ZAP 2.15.0 alert shape.
 # Newer rules can observe an ACAO header even when raw evidence extraction fails.
 def is_cors_header_without_acao_evidence(evidence: str | None) -> bool:
@@ -371,6 +400,32 @@ def is_cors_header_without_acao_evidence(evidence: str | None) -> bool:
         True when the instance carries no ACAO evidence line, False otherwise.
     """
     return evidence is None or evidence == ""
+
+
+# ZAP's "Dangerous JS Functions" rule (passive scanner 10110, JsFunctionScanRule) scans
+# HTML <script> elements and the bodies of JavaScript responses for dangerous function
+# tokens (eval, $eval, trustAsHtml, bypassSecurityTrust*, ...) and raises an alert whenever
+# one appears. The alert evidence is only the bare matched token (e.g. "eval("), with no
+# data flow, reachability or untrusted input shown. Bundlers and runtimes (Vue, webpack, ...)
+# routinely emit these tokens inside minified page bundles, so a token found in a standalone
+# JavaScript bundle file does not demonstrate dangerous use: those alerts are false
+# positives. Tokens inside an HTML page's inline <script> elements still report.
+_JS_BUNDLE_PATH_PATTERN = re.compile(r"\.(?:js|mjs|cjs)$", re.IGNORECASE)
+
+
+def is_js_bundle_uri(uri: str | None) -> bool:
+    """Whether the alert's URI points at a standalone JavaScript bundle file.
+
+    Args:
+        uri: The raw ``uri`` of the alert instance, as produced by the ZAP rule.
+
+    Returns:
+        True when the URI path names a bundled JavaScript file (``.js``, ``.mjs`` or
+        ``.cjs``), False otherwise.
+    """
+    if uri is None or uri == "":
+        return False
+    return _JS_BUNDLE_PATH_PATTERN.search(parse.urlparse(uri).path) is not None
 
 
 def _build_technical_detail(
@@ -541,6 +596,14 @@ def parse_results(results: dict[str, Any], scope_urls_regex: str | None = None):
                         otherinfo=alert.get("otherinfo"), param=param
                     )
                 ):
+                    continue
+
+                if title == RETRIEVED_FROM_CACHE_TITLE and is_public_cdn_cache_hit(
+                    evidence=evidence
+                ):
+                    continue
+
+                if title == DANGEROUS_JS_FUNCTIONS_TITLE and is_js_bundle_uri(uri=uri):
                     continue
 
                 technical_detail = _build_technical_detail(
