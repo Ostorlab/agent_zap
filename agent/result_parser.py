@@ -452,7 +452,7 @@ def is_root_page_missing_cache_control(uri: str | None, evidence: str | None) ->
         True when the URI is the site root (empty path or ``/``) and the response
         carried no Cache-Control header, False otherwise.
     """
-    if not uri or evidence not in (None, ""):
+    if uri is None or uri == "" or evidence not in (None, ""):
         return False
     return parse.urlparse(uri).path in ("", "/")
 
