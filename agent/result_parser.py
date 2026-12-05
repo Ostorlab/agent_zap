@@ -55,7 +55,6 @@ CORS_HEADER_TITLE = "CORS Header"
 INFORMATION_IN_STORAGE_TITLE_PREFIX = "Information Disclosure - Information in Browser"
 RETRIEVED_FROM_CACHE_TITLE = "Retrieved from Cache"
 DANGEROUS_JS_FUNCTIONS_TITLE = "Dangerous JS Functions"
-RE_EXAMINE_CACHE_CONTROL_TITLE = "Re-examine Cache-control Directives"
 
 # ZAP's "Relative Path Confusion" rule (active scanner 10051) appends a random path
 # to the scanned URL and raises an alert when the response contains relative resource
@@ -429,34 +428,6 @@ def is_js_bundle_uri(uri: str | None) -> bool:
     return _JS_BUNDLE_PATH_PATTERN.search(parse.urlparse(uri).path) is not None
 
 
-# ZAP's "Re-examine Cache-control Directives" rule (passive scanner 10015,
-# CacheControlScanRule) raises an informational alert on HTTPS, non-image, text
-# responses whose Cache-Control header is missing or does not carry the trio
-# "no-store", "no-cache" and "must-revalidate". A public single-page application
-# serves its root document (the HTML shell) identically to every visitor: it is
-# static, non-user-specific content, so the rule's caching-leak premise -- a shared
-# cache serving user-specific data to another user -- cannot apply. When the flagged
-# root document carries no Cache-Control header at all (empty evidence) and no
-# sensitive or user-specific content is shown, the alert is a false positive.
-# User-specific pages (e.g. "/account") and root documents that do send a
-# Cache-Control header still report.
-def is_root_page_missing_cache_control(uri: str | None, evidence: str | None) -> bool:
-    """Whether the alert is on the site's root document served without a Cache-Control header.
-
-    Args:
-        uri: The alert instance URI, as produced by the ZAP rule.
-        evidence: The alert instance evidence, i.e. the Cache-Control response header
-            value (empty when the header is missing).
-
-    Returns:
-        True when the URI is the site root (empty path or ``/``) and the response
-        carried no Cache-Control header, False otherwise.
-    """
-    if uri is None or uri == "" or evidence not in (None, ""):
-        return False
-    return parse.urlparse(uri).path in ("", "/")
-
-
 def _build_technical_detail(
     title: str,
     target: str,
@@ -633,12 +604,6 @@ def parse_results(results: dict[str, Any], scope_urls_regex: str | None = None):
                     continue
 
                 if title == DANGEROUS_JS_FUNCTIONS_TITLE and is_js_bundle_uri(uri=uri):
-                    continue
-
-                if (
-                    title == RE_EXAMINE_CACHE_CONTROL_TITLE
-                    and is_root_page_missing_cache_control(uri=uri, evidence=evidence)
-                ):
                     continue
 
                 technical_detail = _build_technical_detail(

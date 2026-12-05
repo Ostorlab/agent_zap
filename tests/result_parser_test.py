@@ -709,64 +709,32 @@ def testParseResults_whenRetrievedFromCacheIsPublicCdn_shouldSuppressCdnCache() 
         assert "Hit from cloudfront" not in vulnz[0].technical_detail
 
 
-def testIsRootPageMissingCacheControl_whenRootPageNoHeader_shouldReturnTrue() -> None:
-    """Test detection of the site's root document served without a Cache-Control header."""
-    assert (
-        result_parser.is_root_page_missing_cache_control(
-            "https://app.fourthfrontier.com", ""
-        )
-        is True
-    )
-    assert (
-        result_parser.is_root_page_missing_cache_control(
-            "https://app.fourthfrontier.com/", None
-        )
-        is True
-    )
-
-
-def testIsRootPageMissingCacheControl_whenNonRootOrHeaderPresent_shouldReturnFalse() -> (
-    None
-):
-    """Test that a user-specific page or a root page that sends a cache directive is not suppressed."""
-    assert (
-        result_parser.is_root_page_missing_cache_control(
-            "https://app.fourthfrontier.com/account", ""
-        )
-        is False
-    )
-    assert (
-        result_parser.is_root_page_missing_cache_control(
-            "https://app.fourthfrontier.com/login", ""
-        )
-        is False
-    )
-    assert (
-        result_parser.is_root_page_missing_cache_control(
-            "https://app.fourthfrontier.com", "max-age=3600"
-        )
-        is False
-    )
-    assert (
-        result_parser.is_root_page_missing_cache_control(
-            "https://app.fourthfrontier.com", "no-store"
-        )
-        is False
-    )
-    assert result_parser.is_root_page_missing_cache_control(None, "") is False
-    assert result_parser.is_root_page_missing_cache_control("", "") is False
-
-
-def testParseResults_whenReExamineCacheControlOnPublicRoot_shouldSuppressRootPage() -> (
-    None
-):
-    """Test that a missing Cache-Control alert on the public root document is suppressed while a user-specific page is reported."""
-    with (
+@pytest.mark.parametrize(
+    "uri",
+    [
+        "https://app.fourthfrontier.com",
+        "https://app.fourthfrontier.com/",
+        "https://private.example/",
+        "https://private.example/?account=alice",
+    ],
+)
+def testParseResults_whenRootMissingCacheControlAndPublicContentUnproven_shouldRetainAlert(
+    uri: str,
+) -> None:
+    """A root URL and empty header evidence do not prove the response is public."""
+    fixture = (
         pathlib.Path(__file__).parent / "zap-re-examine-cache-control-root-output.json"
-    ).open("r", encoding="utf-8") as o:
-        results = json.load(o)
-        vulnz = list(result_parser.parse_results(results))
-        assert len(vulnz) == 1
-        assert vulnz[0].entry.title == "Re-examine Cache-control Directives"
-        assert "GET https://app.fourthfrontier.com/account" in vulnz[0].technical_detail
-        assert "GET https://app.fourthfrontier.com\n" not in vulnz[0].technical_detail
+    )
+    with fixture.open(encoding="utf-8") as source:
+        results = json.load(source)
+    results["site"][0]["alerts"][0]["instances"][0]["uri"] = uri
+
+    findings = list(result_parser.parse_results(results))
+
+    assert len(findings) == 2
+    assert all(
+        finding.entry.title == "Re-examine Cache-control Directives"
+        for finding in findings
+    )
+    assert f"GET {uri}\n" in findings[0].technical_detail
+    assert "GET https://app.fourthfrontier.com/account" in findings[1].technical_detail
