@@ -1,0 +1,62 @@
+{
+    "@version": "2.15.0",
+    "@generated": "Sat, 28 Nov 2026 00:00:00",
+    "site": [
+        {
+            "@name": "https://app.fourthfrontier.com",
+            "@host": "app.fourthfrontier.com",
+            "@port": "443",
+            "@ssl": "true",
+            "alerts": [
+                {
+                    "pluginid": "10015",
+                    "alertRef": "10015",
+                    "alert": "Re-examine Cache-control Directives",
+                    "name": "Re-examine Cache-control Directives",
+                    "riskcode": "0",
+                    "confidence": "1",
+                    "riskdesc": "Informational (Low)",
+                    "desc": "<p>The cache-control header has not been set properly or is missing, allowing the browser and proxies to cache content. For static assets like css, js, or image files this might be intended, however, the resources should be reviewed to ensure that no sensitive content will be cached.</p>",
+                    "solution": "<p>For secure content, ensure the cache-control HTTP header is set with \"no-cache, no-store, must-revalidate\". If an asset should be cached consider setting the directives \"public, max-age, immutable\".</p>",
+                    "reference": "<p>https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html#web-content-caching</p><p>https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Cache-Control</p><p>https://grayduck.mn/2021/09/13/cache-control-recommendations/</p>",
+                    "cweid": "525",
+                    "wascid": "13",
+                    "instances": [
+                        {
+                            "uri": "https://app.fourthfrontier.com",
+                            "method": "GET",
+                            "param": "Cache-Control",
+                            "attack": "",
+                            "evidence": ""
+                        }
+                    ],
+                    "otherinfo": ""
+                },
+                {
+                    "pluginid": "10015",
+                    "alertRef": "10015",
+                    "alert": "Re-examine Cache-control Directives",
+                    "name": "Re-examine Cache-control Directives",
+                    "riskcode": "0",
+                    "confidence": "1",
+                    "riskdesc": "Informational (Low)",
+                    "desc": "<p>The cache-control header has not been set properly or is missing, allowing the browser and proxies to cache content. For static assets like css, js, or image files this might be intended, however, the resources should be reviewed to ensure that no sensitive content will be cached.</p>",
+                    "solution": "<p>For secure content, ensure the cache-control HTTP header is set with \"no-cache, no-store, must-revalidate\". If an asset should be cached consider setting the directives \"public, max-age, immutable\".</p>",
+                    "reference": "<p>https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html#web-content-caching</p><p>https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Cache-Control</p><p>https://grayduck.mn/2021/09/13/cache-control-recommendations/</p>",
+                    "cweid": "525",
+                    "wascid": "13",
+                    "instances": [
+                        {
+                            "uri": "https://app.fourthfrontier.com/account",
+                            "method": "GET",
+                            "param": "Cache-Control",
+                            "attack": "",
+                            "evidence": ""
+                        }
+                    ],
+                    "otherinfo": ""
+                }
+            ]
+        }
+    ]
+}

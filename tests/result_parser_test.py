@@ -707,3 +707,34 @@ def testParseResults_whenRetrievedFromCacheIsPublicCdn_shouldSuppressCdnCache() 
         assert vulnz[0].entry.title == "Retrieved from Cache"
         assert "Age: 5982" in vulnz[0].technical_detail
         assert "Hit from cloudfront" not in vulnz[0].technical_detail
+
+
+@pytest.mark.parametrize(
+    "uri",
+    [
+        "https://app.fourthfrontier.com",
+        "https://app.fourthfrontier.com/",
+        "https://private.example/",
+        "https://private.example/?account=alice",
+    ],
+)
+def testParseResults_whenRootMissingCacheControlAndPublicContentUnproven_shouldRetainAlert(
+    uri: str,
+) -> None:
+    """A root URL and empty header evidence do not prove the response is public."""
+    fixture = (
+        pathlib.Path(__file__).parent / "zap-re-examine-cache-control-root-output.json"
+    )
+    with fixture.open(encoding="utf-8") as source:
+        results = json.load(source)
+    results["site"][0]["alerts"][0]["instances"][0]["uri"] = uri
+
+    findings = list(result_parser.parse_results(results))
+
+    assert len(findings) == 2
+    assert all(
+        finding.entry.title == "Re-examine Cache-control Directives"
+        for finding in findings
+    )
+    assert f"GET {uri}\n" in findings[0].technical_detail
+    assert "GET https://app.fourthfrontier.com/account" in findings[1].technical_detail
