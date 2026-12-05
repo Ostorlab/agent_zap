@@ -707,3 +707,66 @@ def testParseResults_whenRetrievedFromCacheIsPublicCdn_shouldSuppressCdnCache() 
         assert vulnz[0].entry.title == "Retrieved from Cache"
         assert "Age: 5982" in vulnz[0].technical_detail
         assert "Hit from cloudfront" not in vulnz[0].technical_detail
+
+
+def testIsRootPageMissingCacheControl_whenRootPageNoHeader_shouldReturnTrue() -> None:
+    """Test detection of the site's root document served without a Cache-Control header."""
+    assert (
+        result_parser.is_root_page_missing_cache_control(
+            "https://app.fourthfrontier.com", ""
+        )
+        is True
+    )
+    assert (
+        result_parser.is_root_page_missing_cache_control(
+            "https://app.fourthfrontier.com/", None
+        )
+        is True
+    )
+
+
+def testIsRootPageMissingCacheControl_whenNonRootOrHeaderPresent_shouldReturnFalse() -> (
+    None
+):
+    """Test that a user-specific page or a root page that sends a cache directive is not suppressed."""
+    assert (
+        result_parser.is_root_page_missing_cache_control(
+            "https://app.fourthfrontier.com/account", ""
+        )
+        is False
+    )
+    assert (
+        result_parser.is_root_page_missing_cache_control(
+            "https://app.fourthfrontier.com/login", ""
+        )
+        is False
+    )
+    assert (
+        result_parser.is_root_page_missing_cache_control(
+            "https://app.fourthfrontier.com", "max-age=3600"
+        )
+        is False
+    )
+    assert (
+        result_parser.is_root_page_missing_cache_control(
+            "https://app.fourthfrontier.com", "no-store"
+        )
+        is False
+    )
+    assert result_parser.is_root_page_missing_cache_control(None, "") is False
+    assert result_parser.is_root_page_missing_cache_control("", "") is False
+
+
+def testParseResults_whenReExamineCacheControlOnPublicRoot_shouldSuppressRootPage() -> (
+    None
+):
+    """Test that a missing Cache-Control alert on the public root document is suppressed while a user-specific page is reported."""
+    with (
+        pathlib.Path(__file__).parent / "zap-re-examine-cache-control-root-output.json"
+    ).open("r", encoding="utf-8") as o:
+        results = json.load(o)
+        vulnz = list(result_parser.parse_results(results))
+        assert len(vulnz) == 1
+        assert vulnz[0].entry.title == "Re-examine Cache-control Directives"
+        assert "GET https://app.fourthfrontier.com/account" in vulnz[0].technical_detail
+        assert "GET https://app.fourthfrontier.com\n" not in vulnz[0].technical_detail
