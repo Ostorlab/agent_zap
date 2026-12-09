@@ -447,10 +447,32 @@ def is_js_bundle_uri(uri: str | None) -> bool:
 _URL_REFERENCE_COMMENT_PATTERN = re.compile(
     r'likely comment: "//\s*'
     r"(?:see\s*:\s*)?(?:https?://)?"
-    r"(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}"
+    r"(?P<host>(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,})"
     r"(?::\d+)?(?:/[^\x22\x27,]*)?",
     re.IGNORECASE,
 )
+
+# Dotted names that commonly identify intranet services rather than public
+# references. A comment pointing at one of them still reports: it names an
+# internal host and can disclose application infrastructure.
+_INTERNAL_HOST_SUFFIXES = (
+    ".local",
+    ".lan",
+    ".internal",
+    ".corp",
+    ".home",
+    ".arpa",
+    ".intranet",
+    ".private",
+    ".test",
+    ".example",
+    ".invalid",
+)
+
+
+def _is_public_reference_host(host: str) -> bool:
+    """Whether a dotted host name refers to a public destination."""
+    return not host.lower().rstrip(".").endswith(_INTERNAL_HOST_SUFFIXES)
 
 
 def is_url_reference_comment(otherinfo: str | None) -> bool:
@@ -462,11 +484,16 @@ def is_url_reference_comment(otherinfo: str | None) -> bool:
     Returns:
         True when the suspicious comment begins with a URL reference (a ``//<host>``
         line-comment link to a dotted public host, optionally after a "See:" lead-in
-        and/or an ``http(s)://`` scheme), False otherwise.
+        and/or an ``http(s)://`` scheme), False otherwise. Dotted internal host names
+        (``.local``, ``.lan``, ``.internal``, ``.corp``, ``.home``, ``.arpa`` and the
+        other reserved suffixes) are not public references and keep their finding.
     """
     if otherinfo is None:
         return False
-    return _URL_REFERENCE_COMMENT_PATTERN.search(otherinfo) is not None
+    match = _URL_REFERENCE_COMMENT_PATTERN.search(otherinfo)
+    if match is None:
+        return False
+    return _is_public_reference_host(match.group("host"))
 
 
 def _build_technical_detail(

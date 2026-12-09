@@ -793,6 +793,33 @@ def testIsUrlReferenceComment_whenProseComment_shouldReturnFalse() -> None:
     assert result_parser.is_url_reference_comment("") is False
 
 
+def testIsUrlReferenceComment_whenDottedInternalHost_shouldReturnFalse() -> None:
+    """Test that dotted intranet host names are not treated as public URL references."""
+    for host in (
+        "app.local",
+        "build.lan",
+        "service.internal",
+        "intranet.corp",
+        "printer.home",
+        "device.arpa",
+        "wiki.intranet",
+        "registry.private",
+    ):
+        otherinfo = (
+            "The following pattern was used: \\bBUG\\b and was detected in likely comment: "
+            f'"// See: http://{host}/backoffice", see evidence field for the suspicious '
+            "comment/snippet."
+        )
+        assert result_parser.is_url_reference_comment(otherinfo) is False
+    # A public host that merely contains an internal-looking label is still public.
+    public_otherinfo = (
+        "The following pattern was used: \\bBUG\\b and was detected in likely comment: "
+        '"// See: https://local.example.com/issues/1", see evidence field for the '
+        "suspicious comment/snippet."
+    )
+    assert result_parser.is_url_reference_comment(public_otherinfo) is True
+
+
 def testParseResults_whenSuspiciousCommentIsUrlReference_shouldSuppressBugTrackerUrls() -> (
     None
 ):
