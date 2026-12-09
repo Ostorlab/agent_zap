@@ -1,0 +1,86 @@
+{
+  "@version": "2.15.0",
+  "@generated": "Tue, 09 Dec 2026 00:00:00",
+  "site": [
+    {
+      "@name": "https://quomiru-v2-securitytest.sddashboard.tmxse.com",
+      "@host": "quomiru-v2-securitytest.sddashboard.tmxse.com",
+      "@port": "443",
+      "@ssl": "true",
+      "alerts": [
+        {
+          "pluginid": "10027",
+          "alertRef": "10027",
+          "alert": "Information Disclosure - Suspicious Comments",
+          "name": "Information Disclosure - Suspicious Comments",
+          "riskcode": "0",
+          "confidence": "2",
+          "riskdesc": "Info (Medium)",
+          "desc": "<p>The response appears to contain suspicious comments which may help an attacker.</p>",
+          "solution": "<p>Remove all comments that return information that may help an attacker and fix any underlying problems they refer to.</p>",
+          "reference": "",
+          "cweid": "615",
+          "wascid": "13",
+          "instances": [
+            {
+              "uri": "https://quomiru-v2-securitytest.sddashboard.tmxse.com/resources/l373b/login/quomiru/js/authChecker.js",
+              "method": "GET",
+              "param": "",
+              "attack": "",
+              "evidence": "// See: https://bugs.webkit.org/show_bug"
+            }
+          ],
+          "otherinfo": "The following pattern was used: \\bBUG\\b and was detected in likely comment: \"//reactrouter.com/en/main/routers/picking-a-router.`}function pr(e){let t=E.useContext(On);return d(t,fr(e)),t}function mr(e){le\", see evidence field for the suspicious comment/snippet."
+        },
+        {
+          "pluginid": "10027",
+          "alertRef": "10027",
+          "alert": "Information Disclosure - Suspicious Comments",
+          "name": "Information Disclosure - Suspicious Comments",
+          "riskcode": "0",
+          "confidence": "2",
+          "riskdesc": "Info (Medium)",
+          "desc": "<p>The response appears to contain suspicious comments which may help an attacker.</p>",
+          "solution": "<p>Remove all comments that return information that may help an attacker and fix any underlying problems they refer to.</p>",
+          "reference": "",
+          "cweid": "615",
+          "wascid": "13",
+          "instances": [
+            {
+              "uri": "https://quomiru-v2-securitytest.sddashboard.tmxse.com/resources/l373b/login/quomiru/js/authChecker.js",
+              "method": "GET",
+              "param": "",
+              "attack": "",
+              "evidence": "// See: https://bugs.webkit.org/show_bug"
+            }
+          ],
+          "otherinfo": "The following pattern was used: \\bBUGS\\b and was detected in likely comment: \"// See: https://bugs.webkit.org/show_bug.cgi?id=219102\", see evidence field for the suspicious comment/snippet."
+        },
+        {
+          "pluginid": "10027",
+          "alertRef": "10027",
+          "alert": "Information Disclosure - Suspicious Comments",
+          "name": "Information Disclosure - Suspicious Comments",
+          "riskcode": "0",
+          "confidence": "2",
+          "riskdesc": "Info (Medium)",
+          "desc": "<p>The response appears to contain suspicious comments which may help an attacker.</p>",
+          "solution": "<p>Remove all comments that return information that may help an attacker and fix any underlying problems they refer to.</p>",
+          "reference": "",
+          "cweid": "615",
+          "wascid": "13",
+          "instances": [
+            {
+              "uri": "https://quomiru-v2-securitytest.sddashboard.tmxse.com/resources/l373b/login/quomiru/js/authChecker.js",
+              "method": "GET",
+              "param": "",
+              "attack": "",
+              "evidence": "// BUG: hardcoded API key use"
+            }
+          ],
+          "otherinfo": "The following pattern was used: \\bBUG\\b and was detected in likely comment: \"// BUG: hardcoded API key used for the admin backoffice, rotate before production\", see evidence field for the suspicious comment/snippet."
+        }
+      ]
+    }
+  ]
+}

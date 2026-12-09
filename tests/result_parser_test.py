@@ -738,3 +738,100 @@ def testParseResults_whenRootMissingCacheControlAndPublicContentUnproven_shouldR
     )
     assert f"GET {uri}\n" in findings[0].technical_detail
     assert "GET https://app.fourthfrontier.com/account" in findings[1].technical_detail
+
+
+def testIsUrlReferenceComment_whenBugTrackerUrl_shouldReturnTrue() -> None:
+    """Test detection of a suspicious comment that is a public URL reference."""
+    reactrouter_otherinfo = (
+        "The following pattern was used: \\bBUG\\b and was detected in likely comment: "
+        '"//reactrouter.com/en/main/routers/picking-a-router.`}function pr(e){let '
+        't=E.useContext(On);return d(t,fr(e)),t}function mr(e){le", see evidence field '
+        "for the suspicious comment/snippet."
+    )
+    webkit_otherinfo = (
+        "The following pattern was used: \\bBUGS\\b and was detected in likely comment: "
+        '"// See: https://bugs.webkit.org/show_bug.cgi?id=219102", see evidence field '
+        "for the suspicious comment/snippet."
+    )
+    assert result_parser.is_url_reference_comment(reactrouter_otherinfo) is True
+    assert result_parser.is_url_reference_comment(webkit_otherinfo) is True
+    # Multi-instance variant: "was detected {count} times, the first in likely comment: ...".
+    multi_instance_otherinfo = (
+        "The following pattern was used: \\bBUG\\b and was detected 2 times, the first "
+        'in likely comment: "// See: https://bugs.webkit.org/show_bug.cgi?id=219102", '
+        "see evidence field for the suspicious comment/snippet."
+    )
+    assert result_parser.is_url_reference_comment(multi_instance_otherinfo) is True
+
+
+def testIsUrlReferenceComment_whenProseComment_shouldReturnFalse() -> None:
+    """Test that prose suspicious comments are not treated as URL references."""
+    prose_otherinfo = (
+        "The following pattern was used: \\bBUG\\b and was detected in likely comment: "
+        '"// BUG: hardcoded API key used for the admin backoffice, rotate before '
+        'production", see evidence field for the suspicious comment/snippet.'
+    )
+    assert result_parser.is_url_reference_comment(prose_otherinfo) is False
+    assert (
+        result_parser.is_url_reference_comment(
+            "The following pattern was used: \\bTODO\\b and was detected in likely "
+            'comment: "/* TODO: sanitize user input on the settings form */", see '
+            "evidence field for the suspicious comment/snippet."
+        )
+        is False
+    )
+    # An internal/localhost reference has no dotted public host and still reports.
+    assert (
+        result_parser.is_url_reference_comment(
+            "The following pattern was used: \\bDB\\b and was detected in likely comment: "
+            '"// See: http://localhost:5432/backoffice", see evidence field for the '
+            "suspicious comment/snippet."
+        )
+        is False
+    )
+    assert result_parser.is_url_reference_comment(None) is False
+    assert result_parser.is_url_reference_comment("") is False
+
+
+def testIsUrlReferenceComment_whenDottedInternalHost_shouldReturnFalse() -> None:
+    """Test that dotted intranet host names are not treated as public URL references."""
+    for host in (
+        "app.local",
+        "build.lan",
+        "service.internal",
+        "intranet.corp",
+        "printer.home",
+        "device.arpa",
+        "wiki.intranet",
+        "registry.private",
+    ):
+        otherinfo = (
+            "The following pattern was used: \\bBUG\\b and was detected in likely comment: "
+            f'"// See: http://{host}/backoffice", see evidence field for the suspicious '
+            "comment/snippet."
+        )
+        assert result_parser.is_url_reference_comment(otherinfo) is False
+    # A public host that merely contains an internal-looking label is still public.
+    public_otherinfo = (
+        "The following pattern was used: \\bBUG\\b and was detected in likely comment: "
+        '"// See: https://local.example.com/issues/1", see evidence field for the '
+        "suspicious comment/snippet."
+    )
+    assert result_parser.is_url_reference_comment(public_otherinfo) is True
+
+
+def testParseResults_whenSuspiciousCommentIsUrlReference_shouldSuppressBugTrackerUrls() -> (
+    None
+):
+    """Test that a suspicious-comments alert on a public URL reference is suppressed while a genuine comment is reported."""
+    with (
+        pathlib.Path(__file__).parent
+        / "zap-suspicious-comments-bug-tracker-output.json"
+    ).open("r", encoding="utf-8") as o:
+        results = json.load(o)
+        vulnz = list(result_parser.parse_results(results))
+        assert len(vulnz) == 1
+        assert vulnz[0].entry.title == "Information Disclosure - Suspicious Comments"
+        assert "// BUG:" in vulnz[0].technical_detail
+        assert "bugs.webkit.org" not in vulnz[0].technical_detail
+        assert "reactrouter.com" not in vulnz[0].technical_detail
