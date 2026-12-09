@@ -55,6 +55,7 @@ CORS_HEADER_TITLE = "CORS Header"
 INFORMATION_IN_STORAGE_TITLE_PREFIX = "Information Disclosure - Information in Browser"
 RETRIEVED_FROM_CACHE_TITLE = "Retrieved from Cache"
 DANGEROUS_JS_FUNCTIONS_TITLE = "Dangerous JS Functions"
+SUSPICIOUS_COMMENTS_TITLE = "Information Disclosure - Suspicious Comments"
 
 # ZAP's "Relative Path Confusion" rule (active scanner 10051) appends a random path
 # to the scanned URL and raises an alert when the response contains relative resource
@@ -428,6 +429,46 @@ def is_js_bundle_uri(uri: str | None) -> bool:
     return _JS_BUNDLE_PATH_PATTERN.search(parse.urlparse(uri).path) is not None
 
 
+# ZAP's "Information Disclosure - Suspicious Comments" rule (passive scanner 10027,
+# InformationDisclosureSuspiciousCommentsScanRule) lexes JavaScript responses and
+# matches every comment against payload words ("BUG", "BUGS", "TODO", "SELECT", ...)
+# compiled as "\b<word>\b". The word frequently appears inside public vendor URL
+# references embedded in comments -- e.g. "// See: https://bugs.webkit.org/show_bug.cgi"
+# or "//reactrouter.com/en/main/routers/picking-a-router" -- where it is part of the
+# URL's host or path, not prose. A comment that merely references a public URL (a
+# bug-tracker link, framework documentation, ...) discloses no application information
+# of its own, so those alerts are false positives. The rule records the matched
+# comment (truncated to 128 chars) in the alert's "likely comment: ..." extra info
+# (message variants pscanrules.informationdisclosuresuspiciouscomments.otherinfo and
+# .otherinfo2, both ending the comment at the closing quote before ", see evidence
+# field"), so whether the comment is a URL reference is readable from the alert's
+# otherinfo alone. Comments carrying prose (e.g. "// BUG: hardcoded API key",
+# "/* TODO */") do not begin with a URL reference and still report.
+_URL_REFERENCE_COMMENT_PATTERN = re.compile(
+    r'likely comment: "//\s*'
+    r"(?:see\s*:\s*)?(?:https?://)?"
+    r"(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}"
+    r"(?::\d+)?(?:/[^\x22\x27,]*)?",
+    re.IGNORECASE,
+)
+
+
+def is_url_reference_comment(otherinfo: str | None) -> bool:
+    """Whether the rule's matched comment is a reference to a public URL.
+
+    Args:
+        otherinfo: The raw ``otherinfo`` of the alert, as produced by the ZAP rule.
+
+    Returns:
+        True when the suspicious comment begins with a URL reference (a ``//<host>``
+        line-comment link to a dotted public host, optionally after a "See:" lead-in
+        and/or an ``http(s)://`` scheme), False otherwise.
+    """
+    if otherinfo is None:
+        return False
+    return _URL_REFERENCE_COMMENT_PATTERN.search(otherinfo) is not None
+
+
 def _build_technical_detail(
     title: str,
     target: str,
@@ -517,6 +558,11 @@ def parse_results(results: dict[str, Any], scope_urls_regex: str | None = None):
                 continue
 
             if title == PROXY_DISCLOSURE_TITLE and is_origin_banner_reported_as_proxy(
+                otherinfo=alert.get("otherinfo")
+            ):
+                continue
+
+            if title == SUSPICIOUS_COMMENTS_TITLE and is_url_reference_comment(
                 otherinfo=alert.get("otherinfo")
             ):
                 continue
