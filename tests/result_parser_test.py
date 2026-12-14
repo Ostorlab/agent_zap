@@ -536,6 +536,30 @@ def testParseResults_whenCorpHeaderAbsent_shouldSuppressMissingHeader() -> None:
         )
 
 
+@pytest.mark.parametrize("version", ["2.16.0", "2.17.0", None])
+def testParseResults_whenCorpEvidenceIsEmptyOnOtherVersions_preservesAlerts(
+    version: str | None,
+) -> None:
+    """Only verified ZAP versions suppress empty CORP evidence."""
+    with (pathlib.Path(__file__).parent / "zap-corp-header-missing-output.json").open(
+        "r", encoding="utf-8"
+    ) as report:
+        results = json.load(report)
+    if version is None:
+        results.pop("@version")
+    else:
+        results["@version"] = version
+
+    findings = list(result_parser.parse_results(results))
+
+    assert len(findings) == 2
+    assert all(
+        finding.entry.title == "Cross-Origin-Resource-Policy Header Missing or Invalid"
+        for finding in findings
+    )
+    assert any("same-site" in finding.technical_detail for finding in findings)
+
+
 def testIsHotjarAnalyticsStorageKey_whenHotjarKey_shouldReturnTrue() -> None:
     """Test detection of a Hotjar analytics identifier as a browser-storage key."""
     assert result_parser.is_hotjar_analytics_storage_key("hjActiveViewportIds") is True

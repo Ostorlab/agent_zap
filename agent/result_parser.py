@@ -689,7 +689,8 @@ def parse_results(results: dict[str, Any], scope_urls_regex: str | None = None):
                     continue
 
                 if (
-                    title == CROSS_ORIGIN_RESOURCE_POLICY_TITLE
+                    results.get("@version") == "2.15.0"
+                    and title == CROSS_ORIGIN_RESOURCE_POLICY_TITLE
                     and is_missing_corp_header(evidence=evidence)
                 ):
                     continue
