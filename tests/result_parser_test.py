@@ -504,6 +504,38 @@ def testParseResults_whenCorsHeaderWithoutAcaoEvidence_shouldSuppress() -> None:
         assert "EO2MzscG" in vulnz[0].technical_detail
 
 
+def testIsMissingCorpHeader_whenHeaderAbsent_shouldReturnTrue() -> None:
+    """Test detection of a CORP alert whose evidence is empty (header absent)."""
+    assert result_parser.is_missing_corp_header("") is True
+    assert result_parser.is_missing_corp_header(None) is True
+
+
+def testIsMissingCorpHeader_whenHeaderValueRecorded_shouldReturnFalse() -> None:
+    """Test that a CORP alert recording an invalid header value is not suppressed."""
+    assert result_parser.is_missing_corp_header("same-site") is False
+    assert result_parser.is_missing_corp_header("same-origin") is False
+    assert result_parser.is_missing_corp_header("cross-origin") is False
+
+
+def testParseResults_whenCorpHeaderAbsent_shouldSuppressMissingHeader() -> None:
+    """Test that a missing CORP header alert is suppressed while a present-but-invalid one is reported."""
+    with (pathlib.Path(__file__).parent / "zap-corp-header-missing-output.json").open(
+        "r", encoding="utf-8"
+    ) as o:
+        results = json.load(o)
+        vulnz = list(result_parser.parse_results(results))
+        assert len(vulnz) == 1
+        assert (
+            vulnz[0].entry.title
+            == "Cross-Origin-Resource-Policy Header Missing or Invalid"
+        )
+        assert "same-site" in vulnz[0].technical_detail
+        assert (
+            "GET https://api.ostorlab.co\nCross-Origin-Resource-Policy\n\n\n"
+            not in vulnz[0].technical_detail
+        )
+
+
 def testIsHotjarAnalyticsStorageKey_whenHotjarKey_shouldReturnTrue() -> None:
     """Test detection of a Hotjar analytics identifier as a browser-storage key."""
     assert result_parser.is_hotjar_analytics_storage_key("hjActiveViewportIds") is True

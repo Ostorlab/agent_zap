@@ -1,0 +1,62 @@
+{
+  "@version": "2.15.0",
+  "@generated": "Mon, 14 Dec 2026 00:00:00",
+  "site": [
+    {
+      "@name": "https://api.ostorlab.co",
+      "@host": "api.ostorlab.co",
+      "@port": "443",
+      "@ssl": "true",
+      "alerts": [
+        {
+          "pluginid": "90004",
+          "alertRef": "90004-1",
+          "alert": "Cross-Origin-Resource-Policy Header Missing or Invalid",
+          "name": "Cross-Origin-Resource-Policy Header Missing or Invalid",
+          "riskcode": "1",
+          "confidence": "2",
+          "riskdesc": "Low (Medium)",
+          "desc": "<p>Cross-Origin-Resource-Policy header is an opt-in header designed to counter side-channels attacks like Spectre. Resource should be specifically set as shareable amongst different origins.</p>",
+          "solution": "<p>Ensure that the application/web server sets the Cross-Origin-Resource-Policy header appropriately, and that it sets the Cross-Origin-Resource-Policy header to 'same-origin' for all web pages.</p>",
+          "reference": "<p>https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Cross-Origin-Embedder-Policy</p>",
+          "cweid": "693",
+          "wascid": "14",
+          "instances": [
+            {
+              "uri": "https://api.ostorlab.co",
+              "method": "GET",
+              "param": "Cross-Origin-Resource-Policy",
+              "attack": "",
+              "evidence": ""
+            }
+          ],
+          "otherinfo": ""
+        },
+        {
+          "pluginid": "90004",
+          "alertRef": "90004-1",
+          "alert": "Cross-Origin-Resource-Policy Header Missing or Invalid",
+          "name": "Cross-Origin-Resource-Policy Header Missing or Invalid",
+          "riskcode": "1",
+          "confidence": "2",
+          "riskdesc": "Low (Medium)",
+          "desc": "<p>Cross-Origin-Resource-Policy header is an opt-in header designed to counter side-channels attacks like Spectre. Resource should be specifically set as shareable amongst different origins.</p>",
+          "solution": "<p>Ensure that the application/web server sets the Cross-Origin-Resource-Policy header appropriately, and that it sets the Cross-Origin-Resource-Policy header to 'same-origin' for all web pages.</p>",
+          "reference": "<p>https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Cross-Origin-Embedder-Policy</p>",
+          "cweid": "693",
+          "wascid": "14",
+          "instances": [
+            {
+              "uri": "https://api.ostorlab.co/account",
+              "method": "GET",
+              "param": "Cross-Origin-Resource-Policy",
+              "attack": "",
+              "evidence": "same-site"
+            }
+          ],
+          "otherinfo": ""
+        }
+      ]
+    }
+  ]
+}

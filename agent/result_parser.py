@@ -56,6 +56,9 @@ INFORMATION_IN_STORAGE_TITLE_PREFIX = "Information Disclosure - Information in B
 RETRIEVED_FROM_CACHE_TITLE = "Retrieved from Cache"
 DANGEROUS_JS_FUNCTIONS_TITLE = "Dangerous JS Functions"
 SUSPICIOUS_COMMENTS_TITLE = "Information Disclosure - Suspicious Comments"
+CROSS_ORIGIN_RESOURCE_POLICY_TITLE = (
+    "Cross-Origin-Resource-Policy Header Missing or Invalid"
+)
 
 # ZAP's "Relative Path Confusion" rule (active scanner 10051) appends a random path
 # to the scanned URL and raises an alert when the response contains relative resource
@@ -403,6 +406,28 @@ def is_cors_header_without_acao_evidence(evidence: str | None) -> bool:
     return evidence is None or evidence == ""
 
 
+# ZAP's "Cross-Origin-Resource-Policy Header Missing or Invalid" alert is the CORP sub-rule of
+# the "Insufficient Site Isolation Against Spectre" passive scanner (active rule 90004,
+# SiteIsolationScanRule, alert ref 90004-1). The sub-rule skips responses that already carry a
+# CORS header ("access-control-allow-*"), then raises whenever the "Cross-Origin-Resource-Policy"
+# response header is absent (with empty evidence) or is present but holds an invalid value (with
+# the header value as the evidence). CORP is an opt-in Spectre side-channel hardening header: its
+# absence on a response is not a demonstrated vulnerability and shows no embedding risk, so the
+# header-absent (empty-evidence) form is a false positive. The header-present-but-invalid form
+# (evidenced by the actual header value) still reports.
+def is_missing_corp_header(evidence: str | None) -> bool:
+    """Whether a Cross-Origin-Resource-Policy alert records no header evidence (header absent).
+
+    Args:
+        evidence: The raw ``evidence`` of the alert instance, as produced by the ZAP rule.
+
+    Returns:
+        True when the instance carries no evidence, i.e. the CORP response header was absent,
+        False otherwise.
+    """
+    return evidence is None or evidence == ""
+
+
 # ZAP's "Dangerous JS Functions" rule (passive scanner 10110, JsFunctionScanRule) scans
 # HTML <script> elements and the bodies of JavaScript responses for dangerous function
 # tokens (eval, $eval, trustAsHtml, bypassSecurityTrust*, ...) and raises an alert whenever
@@ -660,6 +685,12 @@ def parse_results(results: dict[str, Any], scope_urls_regex: str | None = None):
                     and title == CORS_HEADER_TITLE
                     and risk_rating_id == 0
                     and is_cors_header_without_acao_evidence(evidence=evidence)
+                ):
+                    continue
+
+                if (
+                    title == CROSS_ORIGIN_RESOURCE_POLICY_TITLE
+                    and is_missing_corp_header(evidence=evidence)
                 ):
                     continue
 
