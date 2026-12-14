@@ -835,3 +835,41 @@ def testParseResults_whenSuspiciousCommentIsUrlReference_shouldSuppressBugTracke
         assert "// BUG:" in vulnz[0].technical_detail
         assert "bugs.webkit.org" not in vulnz[0].technical_detail
         assert "reactrouter.com" not in vulnz[0].technical_detail
+
+
+def testParseResults_whenTimestampDisclosureInJsBundle_shouldSuppressBundleLiteral() -> (
+    None
+):
+    """Test that a timestamp-disclosure alert on a JS bundle literal is suppressed while a page one is reported."""
+    with (
+        pathlib.Path(__file__).parent / "zap-timestamp-disclosure-js-bundle-output.json"
+    ).open("r", encoding="utf-8") as o:
+        results = json.load(o)
+        vulnz = list(result_parser.parse_results(results))
+        assert len(vulnz) == 1
+        assert vulnz[0].entry.title == "Timestamp Disclosure - Unix"
+        assert "app.fourthfrontier.com/account" in vulnz[0].technical_detail
+        assert "assets/index-DIkByiun.js" not in vulnz[0].technical_detail
+
+
+def testParseResults_whenTimestampDisclosureHasMixedInstances_shouldKeepPageOnly() -> (
+    None
+):
+    """Suppress the bundle instance without dropping its alert's page instance."""
+    with (
+        pathlib.Path(__file__).parent / "zap-timestamp-disclosure-js-bundle-output.json"
+    ).open("r", encoding="utf-8") as report:
+        results = json.load(report)
+    alerts = results["site"][0]["alerts"]
+    alerts[0]["instances"].extend(alerts[1]["instances"])
+    alerts[0]["otherinfo"] = ""
+    results["site"][0]["alerts"] = [alerts[0]]
+
+    findings = list(result_parser.parse_results(results))
+
+    assert len(findings) == 1
+    assert findings[0].entry.title == "Timestamp Disclosure - Unix"
+    assert "app.fourthfrontier.com/account" in findings[0].technical_detail
+    assert "1704114087" in findings[0].technical_detail
+    assert "assets/index-DIkByiun.js" not in findings[0].technical_detail
+    assert "1508970993" not in findings[0].technical_detail
