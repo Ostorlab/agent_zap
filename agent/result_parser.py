@@ -189,6 +189,13 @@ def is_origin_banner_reported_as_proxy(otherinfo: str | None) -> bool:
 # timestamp of a past event (creation/modification/registration dates are all in the
 # past); it is a coincidental numeric literal, so those alerts are false positives.
 # Genuine past-dated timestamps still report.
+#
+# A past-dated 10-digit literal inside a static JavaScript bundle (a minified
+# build artefact such as "index-DIkByiun.js") is the same coincidental-literal case:
+# bundles are dense with arbitrary integers (version numbers, cache-busting values,
+# coordinates, ids) that ZAP's greedy regex matches by chance, with no server
+# timestamp or sensitive disclosure shown. Those alerts are false positives too;
+# genuine past-dated timestamps on HTML pages and API responses still report.
 
 
 def is_future_timestamp(evidence: str | None) -> bool:
@@ -627,6 +634,11 @@ def parse_results(results: dict[str, Any], scope_urls_regex: str | None = None):
 
                 if title == TIMESTAMP_DISCLOSURE_UNIX_TITLE and is_future_timestamp(
                     evidence=evidence
+                ):
+                    continue
+
+                if title == TIMESTAMP_DISCLOSURE_UNIX_TITLE and is_js_bundle_uri(
+                    uri=uri
                 ):
                     continue
 
