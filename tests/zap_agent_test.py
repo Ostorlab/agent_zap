@@ -272,3 +272,43 @@ def testAgentZap_whenResultsContainFindingsOutOfScope_onlyInScopeTargetsShouldBe
         assert mock_scan.is_called_once_with("https://test.ostorlab.co")
         assert len(agent_mock) == 1
         assert agent_mock[0].selector == "v3.report.vulnerability"
+
+
+def testAgentZapProcess_whenSameTargetReceivedTwice_scansTargetOnce(
+    scan_message_link: message.Message,
+    test_agent: zap_agent.ZapAgent,
+    mocker: plugin.MockerFixture,
+    agent_mock: list[message.Message],
+) -> None:
+    """The same target sent in several messages is scanned only once."""
+    mock_scan = mocker.patch("agent.zap_wrapper.ZapWrapper.scan", return_value={})
+    same_link_with_slash = message.Message.from_data(
+        "v3.asset.link", data={"url": "https://TEST.ostorlab.co/", "method": "GET"}
+    )
+    test_agent.start()
+
+    test_agent.process(scan_message_link)
+    test_agent.process(scan_message_link)
+    test_agent.process(same_link_with_slash)
+
+    assert mock_scan.call_count == 1
+    mock_scan.assert_called_once_with("https://test.ostorlab.co")
+
+
+def testAgentZapProcess_whenDifferentTargetsReceived_scansEachTarget(
+    scan_message_link: message.Message,
+    test_agent: zap_agent.ZapAgent,
+    mocker: plugin.MockerFixture,
+    agent_mock: list[message.Message],
+) -> None:
+    """Different targets are each scanned."""
+    mock_scan = mocker.patch("agent.zap_wrapper.ZapWrapper.scan", return_value={})
+    other_link = message.Message.from_data(
+        "v3.asset.link", data={"url": "https://ostorlab.co/login", "method": "GET"}
+    )
+    test_agent.start()
+
+    test_agent.process(scan_message_link)
+    test_agent.process(other_link)
+
+    assert mock_scan.call_count == 2

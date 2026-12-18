@@ -5,10 +5,12 @@ import logging
 import re
 import subprocess
 from typing import cast
+from urllib import parse
 
 from ostorlab.agent import agent
 from ostorlab.agent import definitions as agent_definitions
 from ostorlab.agent.message import message as m
+from ostorlab.agent.mixins import agent_persist_mixin
 from ostorlab.agent.mixins import agent_report_vulnerability_mixin as vuln_mixin
 from ostorlab.runtimes import definitions as runtime_definitions
 from rich import logging as rich_logging
@@ -32,6 +34,7 @@ COMMAND_TIMEOUT = datetime.timedelta(minutes=1)
 
 WIREGUARD_CONFIG_FILE_PATH = "/etc/wireguard/wg0.conf"
 DNS_RESOLV_CONFIG_PATH = "/etc/resolv.conf"
+SCANNED_TARGETS_KEY = "agent_zap_scanned_targets"
 
 logging.basicConfig(
     format="%(message)s",
@@ -43,7 +46,11 @@ logging.basicConfig(
 logger = logging.getLogger(__name__)
 
 
-class ZapAgent(agent.Agent, vuln_mixin.AgentReportVulnMixin):
+class ZapAgent(
+    agent.Agent,
+    vuln_mixin.AgentReportVulnMixin,
+    agent_persist_mixin.AgentPersistMixin,
+):
     """Zap open-source web scanner agent."""
 
     _scan_profile: str
@@ -55,6 +62,7 @@ class ZapAgent(agent.Agent, vuln_mixin.AgentReportVulnMixin):
     ) -> None:
         agent.Agent.__init__(self, agent_definition, agent_settings)
         vuln_mixin.AgentReportVulnMixin.__init__(self)
+        agent_persist_mixin.AgentPersistMixin.__init__(self, agent_settings)
         self._scope_urls_regex: str | None = self.args.get("scope_urls_regex")
         self._vpn_config_content: str | None = self.args.get("vpn_config")
         self._vpn_dns_content: str | None = self.args.get("dns_config")
@@ -89,6 +97,8 @@ class ZapAgent(agent.Agent, vuln_mixin.AgentReportVulnMixin):
         target = self._prepare_target(message)
         if self._should_process_target(self._scope_urls_regex, target) is False:
             logger.info("scanning target does not match url regex %s", target)
+        elif self.set_add(SCANNED_TARGETS_KEY, _normalize_target(target)) is False:
+            logger.info("target %s was already scanned, skipping", target)
         else:
             logger.info("scanning target %s", target)
 
@@ -189,6 +199,13 @@ class ZapAgent(agent.Agent, vuln_mixin.AgentReportVulnMixin):
             ) from e
         except subprocess.TimeoutExpired:
             logger.warning("Java command timed out for command %s", " ".join(command))
+
+
+def _normalize_target(target: str) -> str:
+    """Normalize the target URL so the same target is scanned only once."""
+    parsed = parse.urlparse(target)
+    path = parsed.path.rstrip("/")
+    return f"{parsed.scheme.lower()}://{parsed.netloc.lower()}{path}"
 
 
 if __name__ == "__main__":
