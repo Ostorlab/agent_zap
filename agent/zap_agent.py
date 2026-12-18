@@ -35,6 +35,7 @@ COMMAND_TIMEOUT = datetime.timedelta(minutes=1)
 WIREGUARD_CONFIG_FILE_PATH = "/etc/wireguard/wg0.conf"
 DNS_RESOLV_CONFIG_PATH = "/etc/resolv.conf"
 SCANNED_TARGETS_KEY = "agent_zap_scanned_targets"
+DEFAULT_PORTS = {"http": 80, "https": 443}
 
 logging.basicConfig(
     format="%(message)s",
@@ -220,9 +221,6 @@ def _normalize_target(target: str) -> str:
     )
 
 
-_DEFAULT_PORTS = {"http": 80, "https": 443}
-
-
 def _strip_default_port(scheme: str, parsed: parse.ParseResult) -> str:
     """Return the lowercased netloc without the scheme's default port."""
     netloc = parsed.netloc.lower()
@@ -230,7 +228,7 @@ def _strip_default_port(scheme: str, parsed: parse.ParseResult) -> str:
         port = parsed.port
     except ValueError:
         return netloc
-    if port is not None and port == _DEFAULT_PORTS.get(scheme):
+    if port is not None and port == DEFAULT_PORTS.get(scheme):
         return netloc[: -len(f":{port}")]
     return netloc
 
