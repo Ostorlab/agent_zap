@@ -205,7 +205,16 @@ def _normalize_target(target: str) -> str:
     """Normalize the target URL so the same target is scanned only once."""
     parsed = parse.urlparse(target)
     path = parsed.path.rstrip("/")
-    return f"{parsed.scheme.lower()}://{parsed.netloc.lower()}{path}"
+    return parse.urlunparse(
+        (
+            parsed.scheme.lower(),
+            parsed.netloc.lower(),
+            path,
+            parsed.params,
+            parsed.query,
+            "",
+        )
+    )
 
 
 if __name__ == "__main__":

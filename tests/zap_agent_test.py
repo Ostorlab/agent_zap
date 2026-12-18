@@ -312,3 +312,26 @@ def testAgentZapProcess_whenDifferentTargetsReceived_scansEachTarget(
     test_agent.process(other_link)
 
     assert mock_scan.call_count == 2
+
+
+def testAgentZapProcess_whenLinksDifferOnlyInQuery_scansEachLink(
+    test_agent: zap_agent.ZapAgent,
+    mocker: plugin.MockerFixture,
+    agent_mock: list[message.Message],
+) -> None:
+    """Links that share a path but have a different query string are each scanned."""
+    mock_scan = mocker.patch("agent.zap_wrapper.ZapWrapper.scan", return_value={})
+    first_link = message.Message.from_data(
+        "v3.asset.link",
+        data={"url": "https://test.ostorlab.co/search?q=a", "method": "GET"},
+    )
+    second_link = message.Message.from_data(
+        "v3.asset.link",
+        data={"url": "https://test.ostorlab.co/search?q=b", "method": "GET"},
+    )
+    test_agent.start()
+
+    test_agent.process(first_link)
+    test_agent.process(second_link)
+
+    assert mock_scan.call_count == 2
