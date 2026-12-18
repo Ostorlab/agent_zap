@@ -305,7 +305,9 @@ def testAgentZapProcess_whenDifferentTargetsReceived_scansEachTarget(
     agent_mock: list[message.Message],
 ) -> None:
     """Different targets are each scanned."""
-    mock_scan = mocker.patch("agent.zap_wrapper.ZapWrapper.scan", return_value={})
+    mock_scan = mocker.patch(
+        "agent.zap_wrapper.ZapWrapper.scan", return_value={"site": []}
+    )
     other_link = message.Message.from_data(
         "v3.asset.link", data={"url": "https://ostorlab.co/login", "method": "GET"}
     )
@@ -323,7 +325,9 @@ def testAgentZapProcess_whenLinksDifferOnlyInQuery_scansEachLink(
     agent_mock: list[message.Message],
 ) -> None:
     """Links that share a path but have a different query string are each scanned."""
-    mock_scan = mocker.patch("agent.zap_wrapper.ZapWrapper.scan", return_value={})
+    mock_scan = mocker.patch(
+        "agent.zap_wrapper.ZapWrapper.scan", return_value={"site": []}
+    )
     first_link = message.Message.from_data(
         "v3.asset.link",
         data={"url": "https://test.ostorlab.co/search?q=a", "method": "GET"},
@@ -410,7 +414,9 @@ def testAgentZapProcess_whenLinkUsesNonDefaultPort_scansItSeparately(
     agent_mock: list[message.Message],
 ) -> None:
     """A non-default port is a different target."""
-    mock_scan = mocker.patch("agent.zap_wrapper.ZapWrapper.scan", return_value={})
+    mock_scan = mocker.patch(
+        "agent.zap_wrapper.ZapWrapper.scan", return_value={"site": []}
+    )
     with_other_port = message.Message.from_data(
         "v3.asset.link", data={"url": "https://test.ostorlab.co:8443/", "method": "GET"}
     )
@@ -428,7 +434,9 @@ def testAgentZapProcess_whenLinksDifferOnlyInUserinfoCase_scansEachLink(
     agent_mock: list[message.Message],
 ) -> None:
     """The userinfo is case-sensitive, so it is kept as is in the dedup key."""
-    mock_scan = mocker.patch("agent.zap_wrapper.ZapWrapper.scan", return_value={})
+    mock_scan = mocker.patch(
+        "agent.zap_wrapper.ZapWrapper.scan", return_value={"site": []}
+    )
     first_link = message.Message.from_data(
         "v3.asset.link",
         data={"url": "https://Admin:Pass@test.ostorlab.co", "method": "GET"},
