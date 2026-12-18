@@ -5,10 +5,12 @@ import logging
 import re
 import subprocess
 from typing import cast
+from urllib import parse
 
 from ostorlab.agent import agent
 from ostorlab.agent import definitions as agent_definitions
 from ostorlab.agent.message import message as m
+from ostorlab.agent.mixins import agent_persist_mixin
 from ostorlab.agent.mixins import agent_report_vulnerability_mixin as vuln_mixin
 from ostorlab.runtimes import definitions as runtime_definitions
 from rich import logging as rich_logging
@@ -32,6 +34,8 @@ COMMAND_TIMEOUT = datetime.timedelta(minutes=1)
 
 WIREGUARD_CONFIG_FILE_PATH = "/etc/wireguard/wg0.conf"
 DNS_RESOLV_CONFIG_PATH = "/etc/resolv.conf"
+SCANNED_TARGETS_KEY = "agent_zap_scanned_targets"
+DEFAULT_PORTS = {"http": 80, "https": 443}
 
 logging.basicConfig(
     format="%(message)s",
@@ -43,7 +47,11 @@ logging.basicConfig(
 logger = logging.getLogger(__name__)
 
 
-class ZapAgent(agent.Agent, vuln_mixin.AgentReportVulnMixin):
+class ZapAgent(
+    agent.Agent,
+    vuln_mixin.AgentReportVulnMixin,
+    agent_persist_mixin.AgentPersistMixin,
+):
     """Zap open-source web scanner agent."""
 
     _scan_profile: str
@@ -55,6 +63,7 @@ class ZapAgent(agent.Agent, vuln_mixin.AgentReportVulnMixin):
     ) -> None:
         agent.Agent.__init__(self, agent_definition, agent_settings)
         vuln_mixin.AgentReportVulnMixin.__init__(self)
+        agent_persist_mixin.AgentPersistMixin.__init__(self, agent_settings)
         self._scope_urls_regex: str | None = self.args.get("scope_urls_regex")
         self._vpn_config_content: str | None = self.args.get("vpn_config")
         self._vpn_dns_content: str | None = self.args.get("dns_config")
@@ -87,13 +96,22 @@ class ZapAgent(agent.Agent, vuln_mixin.AgentReportVulnMixin):
                 logger.error("Can't set the status of Vpn action")
 
         target = self._prepare_target(message)
+        normalized_target = _normalize_target(target)
         if self._should_process_target(self._scope_urls_regex, target) is False:
             logger.info("scanning target does not match url regex %s", target)
+        elif self.set_is_member(SCANNED_TARGETS_KEY, normalized_target) is True:
+            logger.info("target %s was already scanned, skipping", target)
         else:
             logger.info("scanning target %s", target)
 
             results = self._zap.scan(target)
             self._emit_results(results)
+            if "site" in results:
+                self.set_add(SCANNED_TARGETS_KEY, normalized_target)
+            else:
+                logger.warning(
+                    "zap produced no report for %s, not marking it as scanned", target
+                )
 
     def _prepare_target(self, message: m.Message) -> str:
         """Prepare targets based on type,
@@ -189,6 +207,43 @@ class ZapAgent(agent.Agent, vuln_mixin.AgentReportVulnMixin):
             ) from e
         except subprocess.TimeoutExpired:
             logger.warning("Java command timed out for command %s", " ".join(command))
+
+
+def _normalize_target(target: str) -> str:
+    """Normalize the target URL so the same target is scanned only once."""
+    try:
+        parsed = parse.urlparse(target)
+    except ValueError:
+        return target
+    path = parsed.path.rstrip("/")
+    scheme = parsed.scheme.lower()
+    return parse.urlunparse(
+        (
+            scheme,
+            _strip_default_port(scheme, parsed),
+            path,
+            parsed.params,
+            parsed.query,
+            "",
+        )
+    )
+
+
+def _strip_default_port(scheme: str, parsed: parse.ParseResult) -> str:
+    """Rebuild the netloc with a lowercased host and without the scheme's default port."""
+    try:
+        port = parsed.port
+    except ValueError:
+        userinfo, separator, host_and_port = parsed.netloc.rpartition("@")
+        return f"{userinfo}{separator}{host_and_port.lower()}"
+    host = parsed.hostname or ""
+    if ":" in host:
+        host = f"[{host}]"
+    userinfo, separator, _ = parsed.netloc.rpartition("@")
+    netloc = f"{userinfo}{separator}{host}"
+    if port is not None and port != DEFAULT_PORTS.get(scheme):
+        netloc = f"{netloc}:{port}"
+    return netloc
 
 
 if __name__ == "__main__":

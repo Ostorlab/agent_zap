@@ -6,6 +6,7 @@ import pathlib
 import subprocess
 from unittest import mock
 
+import pytest
 from ostorlab.agent.message import message
 from pytest_mock import plugin
 
@@ -272,3 +273,265 @@ def testAgentZap_whenResultsContainFindingsOutOfScope_onlyInScopeTargetsShouldBe
         assert mock_scan.is_called_once_with("https://test.ostorlab.co")
         assert len(agent_mock) == 1
         assert agent_mock[0].selector == "v3.report.vulnerability"
+
+
+def testAgentZapProcess_whenSameTargetReceivedTwice_scansTargetOnce(
+    scan_message_link: message.Message,
+    test_agent: zap_agent.ZapAgent,
+    mocker: plugin.MockerFixture,
+    agent_mock: list[message.Message],
+) -> None:
+    """The same target sent in several messages is scanned only once."""
+    mock_scan = mocker.patch(
+        "agent.zap_wrapper.ZapWrapper.scan", return_value={"site": []}
+    )
+    same_link_with_slash = message.Message.from_data(
+        "v3.asset.link", data={"url": "https://TEST.ostorlab.co/", "method": "GET"}
+    )
+    test_agent.start()
+
+    test_agent.process(scan_message_link)
+    test_agent.process(scan_message_link)
+    test_agent.process(same_link_with_slash)
+
+    assert mock_scan.call_count == 1
+    mock_scan.assert_called_once_with("https://test.ostorlab.co")
+
+
+def testAgentZapProcess_whenDifferentTargetsReceived_scansEachTarget(
+    scan_message_link: message.Message,
+    test_agent: zap_agent.ZapAgent,
+    mocker: plugin.MockerFixture,
+    agent_mock: list[message.Message],
+) -> None:
+    """Different targets are each scanned."""
+    mock_scan = mocker.patch(
+        "agent.zap_wrapper.ZapWrapper.scan", return_value={"site": []}
+    )
+    other_link = message.Message.from_data(
+        "v3.asset.link", data={"url": "https://ostorlab.co/login", "method": "GET"}
+    )
+    test_agent.start()
+
+    test_agent.process(scan_message_link)
+    test_agent.process(other_link)
+
+    assert mock_scan.call_count == 2
+
+
+def testAgentZapProcess_whenLinksDifferOnlyInQuery_scansEachLink(
+    test_agent: zap_agent.ZapAgent,
+    mocker: plugin.MockerFixture,
+    agent_mock: list[message.Message],
+) -> None:
+    """Links that share a path but have a different query string are each scanned."""
+    mock_scan = mocker.patch(
+        "agent.zap_wrapper.ZapWrapper.scan", return_value={"site": []}
+    )
+    first_link = message.Message.from_data(
+        "v3.asset.link",
+        data={"url": "https://test.ostorlab.co/search?q=a", "method": "GET"},
+    )
+    second_link = message.Message.from_data(
+        "v3.asset.link",
+        data={"url": "https://test.ostorlab.co/search?q=b", "method": "GET"},
+    )
+    test_agent.start()
+
+    test_agent.process(first_link)
+    test_agent.process(second_link)
+
+    assert mock_scan.call_count == 2
+
+
+def testAgentZapProcess_whenScanFailsThenTargetReceivedAgain_scansTargetAgain(
+    scan_message_link: message.Message,
+    test_agent: zap_agent.ZapAgent,
+    mocker: plugin.MockerFixture,
+    agent_mock: list[message.Message],
+) -> None:
+    """A target whose scan failed is not marked as scanned and is scanned again."""
+    mock_scan = mocker.patch(
+        "agent.zap_wrapper.ZapWrapper.scan", side_effect=[RuntimeError("boom"), {}]
+    )
+    test_agent.start()
+    with pytest.raises(RuntimeError):
+        test_agent.process(scan_message_link)
+
+    test_agent.process(scan_message_link)
+
+    assert mock_scan.call_count == 2
+
+
+def testAgentZapProcess_whenScanProducesNoReportThenTargetReceivedAgain_scansTargetAgain(
+    scan_message_link: message.Message,
+    test_agent: zap_agent.ZapAgent,
+    mocker: plugin.MockerFixture,
+    agent_mock: list[message.Message],
+) -> None:
+    """A target whose scan left no valid report is not marked as scanned."""
+    mock_scan = mocker.patch(
+        "agent.zap_wrapper.ZapWrapper.scan", side_effect=[{}, {"site": []}]
+    )
+    test_agent.start()
+    test_agent.process(scan_message_link)
+
+    test_agent.process(scan_message_link)
+
+    assert mock_scan.call_count == 2
+
+
+def testAgentZapProcess_whenLinksDifferOnlyInDefaultPortOrFragment_scansTargetOnce(
+    scan_message_link: message.Message,
+    test_agent: zap_agent.ZapAgent,
+    mocker: plugin.MockerFixture,
+    agent_mock: list[message.Message],
+) -> None:
+    """A default port or a fragment does not make a new target."""
+    mock_scan = mocker.patch(
+        "agent.zap_wrapper.ZapWrapper.scan", return_value={"site": []}
+    )
+    with_default_port = message.Message.from_data(
+        "v3.asset.link", data={"url": "https://test.ostorlab.co:443/", "method": "GET"}
+    )
+    with_fragment = message.Message.from_data(
+        "v3.asset.link",
+        data={"url": "https://test.ostorlab.co#section", "method": "GET"},
+    )
+    test_agent.start()
+
+    test_agent.process(scan_message_link)
+    test_agent.process(with_default_port)
+    test_agent.process(with_fragment)
+
+    mock_scan.assert_called_once_with("https://test.ostorlab.co")
+
+
+def testAgentZapProcess_whenLinkUsesNonDefaultPort_scansItSeparately(
+    scan_message_link: message.Message,
+    test_agent: zap_agent.ZapAgent,
+    mocker: plugin.MockerFixture,
+    agent_mock: list[message.Message],
+) -> None:
+    """A non-default port is a different target."""
+    mock_scan = mocker.patch(
+        "agent.zap_wrapper.ZapWrapper.scan", return_value={"site": []}
+    )
+    with_other_port = message.Message.from_data(
+        "v3.asset.link", data={"url": "https://test.ostorlab.co:8443/", "method": "GET"}
+    )
+    test_agent.start()
+
+    test_agent.process(scan_message_link)
+    test_agent.process(with_other_port)
+
+    assert mock_scan.call_count == 2
+
+
+def testAgentZapProcess_whenLinksDifferOnlyInUserinfoCase_scansEachLink(
+    test_agent: zap_agent.ZapAgent,
+    mocker: plugin.MockerFixture,
+    agent_mock: list[message.Message],
+) -> None:
+    """The userinfo is case-sensitive, so it is kept as is in the dedup key."""
+    mock_scan = mocker.patch(
+        "agent.zap_wrapper.ZapWrapper.scan", return_value={"site": []}
+    )
+    first_link = message.Message.from_data(
+        "v3.asset.link",
+        data={"url": "https://Admin:Pass@test.ostorlab.co", "method": "GET"},
+    )
+    second_link = message.Message.from_data(
+        "v3.asset.link",
+        data={"url": "https://admin:Pass@TEST.ostorlab.co", "method": "GET"},
+    )
+    test_agent.start()
+
+    test_agent.process(first_link)
+    test_agent.process(second_link)
+
+    assert mock_scan.call_count == 2
+
+
+def testAgentZapProcess_whenDefaultPortHasLeadingZeros_scansTargetOnce(
+    scan_message_link: message.Message,
+    test_agent: zap_agent.ZapAgent,
+    mocker: plugin.MockerFixture,
+    agent_mock: list[message.Message],
+) -> None:
+    """A default port written with leading zeros is still dropped from the key."""
+    mock_scan = mocker.patch(
+        "agent.zap_wrapper.ZapWrapper.scan", return_value={"site": []}
+    )
+    with_padded_port = message.Message.from_data(
+        "v3.asset.link", data={"url": "https://test.ostorlab.co:0443/", "method": "GET"}
+    )
+    test_agent.start()
+
+    test_agent.process(scan_message_link)
+    test_agent.process(with_padded_port)
+
+    mock_scan.assert_called_once_with("https://test.ostorlab.co")
+
+
+def testAgentZapProcess_whenIpv6LinksDifferOnlyInDefaultPort_scansTargetOnce(
+    test_agent: zap_agent.ZapAgent,
+    mocker: plugin.MockerFixture,
+    agent_mock: list[message.Message],
+) -> None:
+    """An IPv6 host keeps its brackets in the key once the default port is dropped."""
+    mock_scan = mocker.patch(
+        "agent.zap_wrapper.ZapWrapper.scan", return_value={"site": []}
+    )
+    without_port = message.Message.from_data(
+        "v3.asset.link", data={"url": "https://[::1]", "method": "GET"}
+    )
+    with_default_port = message.Message.from_data(
+        "v3.asset.link", data={"url": "https://[::1]:443/", "method": "GET"}
+    )
+    test_agent.start()
+
+    test_agent.process(without_port)
+    test_agent.process(with_default_port)
+
+    mock_scan.assert_called_once_with("https://[::1]")
+
+
+def testAgentZapProcess_whenLinkIsMalformed_scansTargetAsIs(
+    test_agent: zap_agent.ZapAgent,
+    mocker: plugin.MockerFixture,
+    agent_mock: list[message.Message],
+) -> None:
+    """A URL that urlparse rejects is still scanned, keyed on the raw target."""
+    mock_scan = mocker.patch("agent.zap_wrapper.ZapWrapper.scan", return_value={})
+    malformed_link = message.Message.from_data(
+        "v3.asset.link", data={"url": "https://[::1/", "method": "GET"}
+    )
+    test_agent.start()
+
+    test_agent.process(malformed_link)
+
+    mock_scan.assert_called_once_with("https://[::1/")
+
+
+def testAgentZapProcess_whenInvalidPortLinksDifferOnlyInHostCase_scansTargetOnce(
+    test_agent: zap_agent.ZapAgent,
+    mocker: plugin.MockerFixture,
+    agent_mock: list[message.Message],
+) -> None:
+    """An invalid port still gets a lowercased host in the dedup key."""
+    mock_scan = mocker.patch(
+        "agent.zap_wrapper.ZapWrapper.scan", return_value={"site": []}
+    )
+    upper_host = message.Message.from_data(
+        "v3.asset.link", data={"url": "https://TEST.ostorlab.co:99999", "method": "GET"}
+    )
+    lower_host = message.Message.from_data(
+        "v3.asset.link", data={"url": "https://test.ostorlab.co:99999", "method": "GET"}
+    )
+    test_agent.start()
+
+    test_agent.process(upper_host)
+    test_agent.process(lower_host)
+
+    mock_scan.assert_called_once_with("https://TEST.ostorlab.co:99999")

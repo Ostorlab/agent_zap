@@ -62,7 +62,7 @@ def scan_message_link():
 
 
 @pytest.fixture
-def test_agent():
+def test_agent(agent_persist_mock):
     with (pathlib.Path(__file__).parent.parent / "ostorlab.yaml").open() as yaml_o:
         definition = agent_definitions.AgentDefinition.from_yaml(yaml_o)
         settings = runtime_definitions.AgentSettings(
@@ -71,12 +71,13 @@ def test_agent():
             bus_exchange_topic="NA",
             args=[],
             healthcheck_port=random.randint(5000, 6000),
+            redis_url="redis://guest:guest@localhost:6379",
         )
         return zap_agent.ZapAgent(definition, settings)
 
 
 @pytest.fixture
-def test_agent_with_url_scope():
+def test_agent_with_url_scope(agent_persist_mock):
     with (pathlib.Path(__file__).parent.parent / "ostorlab.yaml").open() as yaml_o:
         definition = agent_definitions.AgentDefinition.from_yaml(yaml_o)
         definition.args[3]["value"] = "([a-zA-Z0-9]+://(www.)?ostorlab.co/?.*)"
@@ -86,12 +87,13 @@ def test_agent_with_url_scope():
             bus_exchange_topic="NA",
             args=[],
             healthcheck_port=random.randint(5000, 6000),
+            redis_url="redis://guest:guest@localhost:6379",
         )
         return zap_agent.ZapAgent(definition, settings)
 
 
 @pytest.fixture
-def test_agent_with_proxy() -> zap_agent.ZapAgent:
+def test_agent_with_proxy(agent_persist_mock) -> zap_agent.ZapAgent:
     with (pathlib.Path(__file__).parent.parent / "ostorlab.yaml").open() as yaml_o:
         definition = agent_definitions.AgentDefinition.from_yaml(yaml_o)
         definition.args[3]["value"] = "([a-zA-Z0-9]+://(www.)?ostorlab.co/?.*)"
@@ -107,12 +109,13 @@ def test_agent_with_proxy() -> zap_agent.ZapAgent:
                 )
             ],
             healthcheck_port=random.randint(5000, 6000),
+            redis_url="redis://guest:guest@localhost:6379",
         )
         return zap_agent.ZapAgent(definition, settings)
 
 
 @pytest.fixture
-def test_agent_with_vpn():
+def test_agent_with_vpn(agent_persist_mock):
     with (pathlib.Path(__file__).parent.parent / "ostorlab.yaml").open() as yaml_o:
         definition = agent_definitions.AgentDefinition.from_yaml(yaml_o)
         definition.args.append(
@@ -131,6 +134,7 @@ def test_agent_with_vpn():
             bus_exchange_topic="NA",
             args=[],
             healthcheck_port=random.randint(5000, 6000),
+            redis_url="redis://guest:guest@localhost:6379",
         )
         return zap_agent.ZapAgent(definition, settings)
 
