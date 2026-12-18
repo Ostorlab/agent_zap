@@ -6,6 +6,7 @@ import pathlib
 import subprocess
 from unittest import mock
 
+import pytest
 from ostorlab.agent.message import message
 from pytest_mock import plugin
 
@@ -333,5 +334,24 @@ def testAgentZapProcess_whenLinksDifferOnlyInQuery_scansEachLink(
 
     test_agent.process(first_link)
     test_agent.process(second_link)
+
+    assert mock_scan.call_count == 2
+
+
+def testAgentZapProcess_whenScanFailsThenTargetReceivedAgain_scansTargetAgain(
+    scan_message_link: message.Message,
+    test_agent: zap_agent.ZapAgent,
+    mocker: plugin.MockerFixture,
+    agent_mock: list[message.Message],
+) -> None:
+    """A target whose scan failed is not marked as scanned and is scanned again."""
+    mock_scan = mocker.patch(
+        "agent.zap_wrapper.ZapWrapper.scan", side_effect=[RuntimeError("boom"), {}]
+    )
+    test_agent.start()
+    with pytest.raises(RuntimeError):
+        test_agent.process(scan_message_link)
+
+    test_agent.process(scan_message_link)
 
     assert mock_scan.call_count == 2

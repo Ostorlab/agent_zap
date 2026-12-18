@@ -95,15 +95,17 @@ class ZapAgent(
                 logger.error("Can't set the status of Vpn action")
 
         target = self._prepare_target(message)
+        normalized_target = _normalize_target(target)
         if self._should_process_target(self._scope_urls_regex, target) is False:
             logger.info("scanning target does not match url regex %s", target)
-        elif self.set_add(SCANNED_TARGETS_KEY, _normalize_target(target)) is False:
+        elif self.set_is_member(SCANNED_TARGETS_KEY, normalized_target) is True:
             logger.info("target %s was already scanned, skipping", target)
         else:
             logger.info("scanning target %s", target)
 
             results = self._zap.scan(target)
             self._emit_results(results)
+            self.set_add(SCANNED_TARGETS_KEY, normalized_target)
 
     def _prepare_target(self, message: m.Message) -> str:
         """Prepare targets based on type,
