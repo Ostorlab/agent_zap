@@ -222,14 +222,18 @@ def _normalize_target(target: str) -> str:
 
 
 def _strip_default_port(scheme: str, parsed: parse.ParseResult) -> str:
-    """Return the lowercased netloc without the scheme's default port."""
-    netloc = parsed.netloc.lower()
+    """Rebuild the netloc with a lowercased host and without the scheme's default port."""
     try:
         port = parsed.port
     except ValueError:
-        return netloc
-    if port is not None and port == DEFAULT_PORTS.get(scheme):
-        return netloc[: -len(f":{port}")]
+        return parsed.netloc
+    host = parsed.hostname or ""
+    if ":" in host:
+        host = f"[{host}]"
+    userinfo, separator, _ = parsed.netloc.rpartition("@")
+    netloc = f"{userinfo}{separator}{host}"
+    if port is not None and port != DEFAULT_PORTS.get(scheme):
+        netloc = f"{netloc}:{port}"
     return netloc
 
 

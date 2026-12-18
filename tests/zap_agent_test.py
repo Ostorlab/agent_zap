@@ -398,3 +398,66 @@ def testAgentZapProcess_whenLinkUsesNonDefaultPort_scansItSeparately(
     test_agent.process(with_other_port)
 
     assert mock_scan.call_count == 2
+
+
+def testAgentZapProcess_whenLinksDifferOnlyInUserinfoCase_scansEachLink(
+    test_agent: zap_agent.ZapAgent,
+    mocker: plugin.MockerFixture,
+    agent_mock: list[message.Message],
+) -> None:
+    """The userinfo is case-sensitive, so it is kept as is in the dedup key."""
+    mock_scan = mocker.patch("agent.zap_wrapper.ZapWrapper.scan", return_value={})
+    first_link = message.Message.from_data(
+        "v3.asset.link",
+        data={"url": "https://Admin:Pass@test.ostorlab.co", "method": "GET"},
+    )
+    second_link = message.Message.from_data(
+        "v3.asset.link",
+        data={"url": "https://admin:Pass@TEST.ostorlab.co", "method": "GET"},
+    )
+    test_agent.start()
+
+    test_agent.process(first_link)
+    test_agent.process(second_link)
+
+    assert mock_scan.call_count == 2
+
+
+def testAgentZapProcess_whenDefaultPortHasLeadingZeros_scansTargetOnce(
+    scan_message_link: message.Message,
+    test_agent: zap_agent.ZapAgent,
+    mocker: plugin.MockerFixture,
+    agent_mock: list[message.Message],
+) -> None:
+    """A default port written with leading zeros is still dropped from the key."""
+    mock_scan = mocker.patch("agent.zap_wrapper.ZapWrapper.scan", return_value={})
+    with_padded_port = message.Message.from_data(
+        "v3.asset.link", data={"url": "https://test.ostorlab.co:0443/", "method": "GET"}
+    )
+    test_agent.start()
+
+    test_agent.process(scan_message_link)
+    test_agent.process(with_padded_port)
+
+    mock_scan.assert_called_once_with("https://test.ostorlab.co")
+
+
+def testAgentZapProcess_whenIpv6LinksDifferOnlyInDefaultPort_scansTargetOnce(
+    test_agent: zap_agent.ZapAgent,
+    mocker: plugin.MockerFixture,
+    agent_mock: list[message.Message],
+) -> None:
+    """An IPv6 host keeps its brackets in the key once the default port is dropped."""
+    mock_scan = mocker.patch("agent.zap_wrapper.ZapWrapper.scan", return_value={})
+    without_port = message.Message.from_data(
+        "v3.asset.link", data={"url": "https://[::1]", "method": "GET"}
+    )
+    with_default_port = message.Message.from_data(
+        "v3.asset.link", data={"url": "https://[::1]:443/", "method": "GET"}
+    )
+    test_agent.start()
+
+    test_agent.process(without_port)
+    test_agent.process(with_default_port)
+
+    mock_scan.assert_called_once_with("https://[::1]")
