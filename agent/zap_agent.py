@@ -207,10 +207,11 @@ def _normalize_target(target: str) -> str:
     """Normalize the target URL so the same target is scanned only once."""
     parsed = parse.urlparse(target)
     path = parsed.path.rstrip("/")
+    scheme = parsed.scheme.lower()
     return parse.urlunparse(
         (
-            parsed.scheme.lower(),
-            parsed.netloc.lower(),
+            scheme,
+            _strip_default_port(scheme, parsed),
             path,
             parsed.params,
             parsed.query,
@@ -218,6 +219,21 @@ def _normalize_target(target: str) -> str:
         )
     )
 
+
+
+_DEFAULT_PORTS = {"http": 80, "https": 443}
+
+
+def _strip_default_port(scheme: str, parsed: parse.ParseResult) -> str:
+    """Return the lowercased netloc without the scheme's default port."""
+    netloc = parsed.netloc.lower()
+    try:
+        port = parsed.port
+    except ValueError:
+        return netloc
+    if port is not None and port == _DEFAULT_PORTS.get(scheme):
+        return netloc[: -len(f":{port}")]
+    return netloc
 
 if __name__ == "__main__":
     logger.info("starting agent ...")

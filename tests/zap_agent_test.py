@@ -355,3 +355,45 @@ def testAgentZapProcess_whenScanFailsThenTargetReceivedAgain_scansTargetAgain(
     test_agent.process(scan_message_link)
 
     assert mock_scan.call_count == 2
+
+
+def testAgentZapProcess_whenLinksDifferOnlyInDefaultPortOrFragment_scansTargetOnce(
+    scan_message_link: message.Message,
+    test_agent: zap_agent.ZapAgent,
+    mocker: plugin.MockerFixture,
+    agent_mock: list[message.Message],
+) -> None:
+    """A default port or a fragment does not make a new target."""
+    mock_scan = mocker.patch("agent.zap_wrapper.ZapWrapper.scan", return_value={})
+    with_default_port = message.Message.from_data(
+        "v3.asset.link", data={"url": "https://test.ostorlab.co:443/", "method": "GET"}
+    )
+    with_fragment = message.Message.from_data(
+        "v3.asset.link", data={"url": "https://test.ostorlab.co#section", "method": "GET"}
+    )
+    test_agent.start()
+
+    test_agent.process(scan_message_link)
+    test_agent.process(with_default_port)
+    test_agent.process(with_fragment)
+
+    mock_scan.assert_called_once_with("https://test.ostorlab.co")
+
+
+def testAgentZapProcess_whenLinkUsesNonDefaultPort_scansItSeparately(
+    scan_message_link: message.Message,
+    test_agent: zap_agent.ZapAgent,
+    mocker: plugin.MockerFixture,
+    agent_mock: list[message.Message],
+) -> None:
+    """A non-default port is a different target."""
+    mock_scan = mocker.patch("agent.zap_wrapper.ZapWrapper.scan", return_value={})
+    with_other_port = message.Message.from_data(
+        "v3.asset.link", data={"url": "https://test.ostorlab.co:8443/", "method": "GET"}
+    )
+    test_agent.start()
+
+    test_agent.process(scan_message_link)
+    test_agent.process(with_other_port)
+
+    assert mock_scan.call_count == 2
