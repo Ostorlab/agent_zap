@@ -282,7 +282,9 @@ def testAgentZapProcess_whenSameTargetReceivedTwice_scansTargetOnce(
     agent_mock: list[message.Message],
 ) -> None:
     """The same target sent in several messages is scanned only once."""
-    mock_scan = mocker.patch("agent.zap_wrapper.ZapWrapper.scan", return_value={})
+    mock_scan = mocker.patch(
+        "agent.zap_wrapper.ZapWrapper.scan", return_value={"site": []}
+    )
     same_link_with_slash = message.Message.from_data(
         "v3.asset.link", data={"url": "https://TEST.ostorlab.co/", "method": "GET"}
     )
@@ -357,6 +359,24 @@ def testAgentZapProcess_whenScanFailsThenTargetReceivedAgain_scansTargetAgain(
     assert mock_scan.call_count == 2
 
 
+def testAgentZapProcess_whenScanProducesNoReportThenTargetReceivedAgain_scansTargetAgain(
+    scan_message_link: message.Message,
+    test_agent: zap_agent.ZapAgent,
+    mocker: plugin.MockerFixture,
+    agent_mock: list[message.Message],
+) -> None:
+    """A target whose scan left no valid report is not marked as scanned."""
+    mock_scan = mocker.patch(
+        "agent.zap_wrapper.ZapWrapper.scan", side_effect=[{}, {"site": []}]
+    )
+    test_agent.start()
+    test_agent.process(scan_message_link)
+
+    test_agent.process(scan_message_link)
+
+    assert mock_scan.call_count == 2
+
+
 def testAgentZapProcess_whenLinksDifferOnlyInDefaultPortOrFragment_scansTargetOnce(
     scan_message_link: message.Message,
     test_agent: zap_agent.ZapAgent,
@@ -364,7 +384,9 @@ def testAgentZapProcess_whenLinksDifferOnlyInDefaultPortOrFragment_scansTargetOn
     agent_mock: list[message.Message],
 ) -> None:
     """A default port or a fragment does not make a new target."""
-    mock_scan = mocker.patch("agent.zap_wrapper.ZapWrapper.scan", return_value={})
+    mock_scan = mocker.patch(
+        "agent.zap_wrapper.ZapWrapper.scan", return_value={"site": []}
+    )
     with_default_port = message.Message.from_data(
         "v3.asset.link", data={"url": "https://test.ostorlab.co:443/", "method": "GET"}
     )
@@ -430,7 +452,9 @@ def testAgentZapProcess_whenDefaultPortHasLeadingZeros_scansTargetOnce(
     agent_mock: list[message.Message],
 ) -> None:
     """A default port written with leading zeros is still dropped from the key."""
-    mock_scan = mocker.patch("agent.zap_wrapper.ZapWrapper.scan", return_value={})
+    mock_scan = mocker.patch(
+        "agent.zap_wrapper.ZapWrapper.scan", return_value={"site": []}
+    )
     with_padded_port = message.Message.from_data(
         "v3.asset.link", data={"url": "https://test.ostorlab.co:0443/", "method": "GET"}
     )
@@ -448,7 +472,9 @@ def testAgentZapProcess_whenIpv6LinksDifferOnlyInDefaultPort_scansTargetOnce(
     agent_mock: list[message.Message],
 ) -> None:
     """An IPv6 host keeps its brackets in the key once the default port is dropped."""
-    mock_scan = mocker.patch("agent.zap_wrapper.ZapWrapper.scan", return_value={})
+    mock_scan = mocker.patch(
+        "agent.zap_wrapper.ZapWrapper.scan", return_value={"site": []}
+    )
     without_port = message.Message.from_data(
         "v3.asset.link", data={"url": "https://[::1]", "method": "GET"}
     )
@@ -486,7 +512,9 @@ def testAgentZapProcess_whenInvalidPortLinksDifferOnlyInHostCase_scansTargetOnce
     agent_mock: list[message.Message],
 ) -> None:
     """An invalid port still gets a lowercased host in the dedup key."""
-    mock_scan = mocker.patch("agent.zap_wrapper.ZapWrapper.scan", return_value={})
+    mock_scan = mocker.patch(
+        "agent.zap_wrapper.ZapWrapper.scan", return_value={"site": []}
+    )
     upper_host = message.Message.from_data(
         "v3.asset.link", data={"url": "https://TEST.ostorlab.co:99999", "method": "GET"}
     )

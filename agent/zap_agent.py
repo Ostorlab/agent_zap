@@ -106,7 +106,12 @@ class ZapAgent(
 
             results = self._zap.scan(target)
             self._emit_results(results)
-            self.set_add(SCANNED_TARGETS_KEY, normalized_target)
+            if "site" in results:
+                self.set_add(SCANNED_TARGETS_KEY, normalized_target)
+            else:
+                logger.warning(
+                    "zap produced no report for %s, not marking it as scanned", target
+                )
 
     def _prepare_target(self, message: m.Message) -> str:
         """Prepare targets based on type,
