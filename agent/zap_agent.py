@@ -206,7 +206,10 @@ class ZapAgent(
 
 def _normalize_target(target: str) -> str:
     """Normalize the target URL so the same target is scanned only once."""
-    parsed = parse.urlparse(target)
+    try:
+        parsed = parse.urlparse(target)
+    except ValueError:
+        return target
     path = parsed.path.rstrip("/")
     scheme = parsed.scheme.lower()
     return parse.urlunparse(
@@ -226,7 +229,8 @@ def _strip_default_port(scheme: str, parsed: parse.ParseResult) -> str:
     try:
         port = parsed.port
     except ValueError:
-        return parsed.netloc
+        userinfo, separator, host_and_port = parsed.netloc.rpartition("@")
+        return f"{userinfo}{separator}{host_and_port.lower()}"
     host = parsed.hostname or ""
     if ":" in host:
         host = f"[{host}]"

@@ -461,3 +461,41 @@ def testAgentZapProcess_whenIpv6LinksDifferOnlyInDefaultPort_scansTargetOnce(
     test_agent.process(with_default_port)
 
     mock_scan.assert_called_once_with("https://[::1]")
+
+
+def testAgentZapProcess_whenLinkIsMalformed_scansTargetAsIs(
+    test_agent: zap_agent.ZapAgent,
+    mocker: plugin.MockerFixture,
+    agent_mock: list[message.Message],
+) -> None:
+    """A URL that urlparse rejects is still scanned, keyed on the raw target."""
+    mock_scan = mocker.patch("agent.zap_wrapper.ZapWrapper.scan", return_value={})
+    malformed_link = message.Message.from_data(
+        "v3.asset.link", data={"url": "https://[::1/", "method": "GET"}
+    )
+    test_agent.start()
+
+    test_agent.process(malformed_link)
+
+    mock_scan.assert_called_once_with("https://[::1/")
+
+
+def testAgentZapProcess_whenInvalidPortLinksDifferOnlyInHostCase_scansTargetOnce(
+    test_agent: zap_agent.ZapAgent,
+    mocker: plugin.MockerFixture,
+    agent_mock: list[message.Message],
+) -> None:
+    """An invalid port still gets a lowercased host in the dedup key."""
+    mock_scan = mocker.patch("agent.zap_wrapper.ZapWrapper.scan", return_value={})
+    upper_host = message.Message.from_data(
+        "v3.asset.link", data={"url": "https://TEST.ostorlab.co:99999", "method": "GET"}
+    )
+    lower_host = message.Message.from_data(
+        "v3.asset.link", data={"url": "https://test.ostorlab.co:99999", "method": "GET"}
+    )
+    test_agent.start()
+
+    test_agent.process(upper_host)
+    test_agent.process(lower_host)
+
+    mock_scan.assert_called_once_with("https://TEST.ostorlab.co:99999")
