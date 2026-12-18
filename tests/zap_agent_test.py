@@ -369,7 +369,8 @@ def testAgentZapProcess_whenLinksDifferOnlyInDefaultPortOrFragment_scansTargetOn
         "v3.asset.link", data={"url": "https://test.ostorlab.co:443/", "method": "GET"}
     )
     with_fragment = message.Message.from_data(
-        "v3.asset.link", data={"url": "https://test.ostorlab.co#section", "method": "GET"}
+        "v3.asset.link",
+        data={"url": "https://test.ostorlab.co#section", "method": "GET"},
     )
     test_agent.start()
 

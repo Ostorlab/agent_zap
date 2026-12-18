@@ -220,7 +220,6 @@ def _normalize_target(target: str) -> str:
     )
 
 
-
 _DEFAULT_PORTS = {"http": 80, "https": 443}
 
 
@@ -234,6 +233,7 @@ def _strip_default_port(scheme: str, parsed: parse.ParseResult) -> str:
     if port is not None and port == _DEFAULT_PORTS.get(scheme):
         return netloc[: -len(f":{port}")]
     return netloc
+
 
 if __name__ == "__main__":
     logger.info("starting agent ...")
