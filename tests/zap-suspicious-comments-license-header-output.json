@@ -1,0 +1,62 @@
+{
+  "@version": "2.15.0",
+  "@generated": "Fri, 19 Dec 2026 00:00:00",
+  "site": [
+    {
+      "@name": "https://vault.ostorlab.app",
+      "@host": "vault.ostorlab.app",
+      "@port": "443",
+      "@ssl": "true",
+      "alerts": [
+        {
+          "pluginid": "10027",
+          "alertRef": "10027",
+          "alert": "Information Disclosure - Suspicious Comments",
+          "name": "Information Disclosure - Suspicious Comments",
+          "riskcode": "0",
+          "confidence": "2",
+          "riskdesc": "Info (Medium)",
+          "desc": "<p>The response appears to contain suspicious comments which may help an attacker.</p>",
+          "solution": "<p>Remove all comments that return information that may help an attacker and fix any underlying problems they refer to.</p>",
+          "reference": "",
+          "cweid": "615",
+          "wascid": "13",
+          "instances": [
+            {
+              "uri": "https://vault.ostorlab.app/ui/assets/vault-fd6a9eca84d009c7a0a6883db4698f1f.js",
+              "method": "GET",
+              "param": "",
+              "attack": "",
+              "evidence": "leRow @label=\"Valid from\" @value={{@startTim"
+            }
+          ],
+          "otherinfo": "The following pattern was used: \\bFROM\\b and was detected in likely comment: \"/*\n    {{!\n    Copyright (c) HashiCorp, Inc.\n    SPDX-License-Identifier: BUSL-1.1\n  ~}}\n  \n  <PageHeader as |p|>\n    <p.levelLe\", see evidence field for the suspicious comment/snippet."
+        },
+        {
+          "pluginid": "10027",
+          "alertRef": "10027",
+          "alert": "Information Disclosure - Suspicious Comments",
+          "name": "Information Disclosure - Suspicious Comments",
+          "riskcode": "0",
+          "confidence": "2",
+          "riskdesc": "Info (Medium)",
+          "desc": "<p>The response appears to contain suspicious comments which may help an attacker.</p>",
+          "solution": "<p>Remove all comments that return information that may help an attacker and fix any underlying problems they refer to.</p>",
+          "reference": "",
+          "cweid": "615",
+          "wascid": "13",
+          "instances": [
+            {
+              "uri": "https://vault.ostorlab.app/ui/assets/vault-fd6a9eca84d009c7a0a6883db4698f1f.js",
+              "method": "GET",
+              "param": "",
+              "attack": "",
+              "evidence": "// BUG: hardcoded API key use"
+            }
+          ],
+          "otherinfo": "The following pattern was used: \\bBUG\\b and was detected in likely comment: \"// BUG: hardcoded API key used for the admin backoffice, rotate before production\", see evidence field for the suspicious comment/snippet."
+        }
+      ]
+    }
+  ]
+}

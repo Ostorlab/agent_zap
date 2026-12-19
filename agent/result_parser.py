@@ -528,6 +528,32 @@ def is_url_reference_comment(otherinfo: str | None) -> bool:
     return _is_public_reference_host(match.group("host"))
 
 
+# ZAP's "Information Disclosure - Suspicious Comments" rule also matches its common
+# payload words ("FROM", "USER", "SELECT", ...) in SPDX license headers and in the Ember
+# template source embedded in JavaScript bundle comments (e.g. a createTemplateFactory
+# block comment containing "{{! Copyright (c) HashiCorp, Inc. ... ~}}"). Those words are
+# boilerplate or markup text, not comments disclosing application information, so an
+# alert whose likely comment carries an SPDX license identifier is a false positive.
+_LICENSE_HEADER_COMMENT_PATTERN = re.compile(
+    r'likely comment: "[^"]*SPDX-License-Identifier:', re.IGNORECASE
+)
+
+
+def is_license_header_comment(otherinfo: str | None) -> bool:
+    """Whether the rule's matched comment is an SPDX license header.
+
+    Args:
+        otherinfo: The raw ``otherinfo`` of the alert, as produced by the ZAP rule.
+
+    Returns:
+        True when the likely comment contains an SPDX-License-Identifier header,
+        False otherwise.
+    """
+    if otherinfo is None:
+        return False
+    return _LICENSE_HEADER_COMMENT_PATTERN.search(otherinfo) is not None
+
+
 def _build_technical_detail(
     title: str,
     target: str,
@@ -621,8 +647,9 @@ def parse_results(results: dict[str, Any], scope_urls_regex: str | None = None):
             ):
                 continue
 
-            if title == SUSPICIOUS_COMMENTS_TITLE and is_url_reference_comment(
-                otherinfo=alert.get("otherinfo")
+            if title == SUSPICIOUS_COMMENTS_TITLE and (
+                is_url_reference_comment(otherinfo=alert.get("otherinfo"))
+                or is_license_header_comment(otherinfo=alert.get("otherinfo"))
             ):
                 continue
 
