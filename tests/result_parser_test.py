@@ -893,6 +893,62 @@ def testParseResults_whenSuspiciousCommentIsUrlReference_shouldSuppressBugTracke
         assert "reactrouter.com" not in vulnz[0].technical_detail
 
 
+def testIsLicenseHeaderComment_whenSpdxLicenseHeader_shouldReturnTrue() -> None:
+    """Test detection of an SPDX license header inside the likely comment."""
+    otherinfo = (
+        "The following pattern was used: \\bFROM\\b and was detected in likely comment: "
+        '"/*\n    {{!\n    Copyright (c) HashiCorp, Inc.\n'
+        "    SPDX-License-Identifier: BUSL-1.1\n  ~}}\n  \n"
+        '  <PageHeader as |p|>\n    <p.levelLe", see evidence field for the '
+        "suspicious comment/snippet."
+    )
+    assert result_parser.is_license_header_comment(otherinfo) is True
+    multi_instance_otherinfo = (
+        "The following pattern was used: \\bFROM\\b and was detected 2 times, the first "
+        'in likely comment: "/*\n    {{!\n    Copyright (c) HashiCorp, Inc.\n'
+        '    SPDX-License-Identifier: BUSL-1.1\n  ~}}", see evidence field for the '
+        "suspicious comment/snippet."
+    )
+    assert result_parser.is_license_header_comment(multi_instance_otherinfo) is True
+
+
+def testIsLicenseHeaderComment_whenProseComment_shouldReturnFalse() -> None:
+    """Test that prose suspicious comments are not treated as license headers."""
+    prose_otherinfo = (
+        "The following pattern was used: \\bBUG\\b and was detected in likely comment: "
+        '"// BUG: hardcoded API key used for the admin backoffice, rotate before '
+        'production", see evidence field for the suspicious comment/snippet.'
+    )
+    assert result_parser.is_license_header_comment(prose_otherinfo) is False
+    assert (
+        result_parser.is_license_header_comment(
+            "The following pattern was used: \\bTODO\\b and was detected in likely "
+            'comment: "/* TODO: sanitize user input on the settings form */", see '
+            "evidence field for the suspicious comment/snippet."
+        )
+        is False
+    )
+    assert result_parser.is_license_header_comment(None) is False
+    assert result_parser.is_license_header_comment("") is False
+
+
+def testParseResults_whenSuspiciousCommentIsLicenseHeader_shouldSuppressSpdxHeaders() -> (
+    None
+):
+    """Test that a suspicious-comments alert on an SPDX license header is suppressed while a genuine comment is reported."""
+    with (
+        pathlib.Path(__file__).parent
+        / "zap-suspicious-comments-license-header-output.json"
+    ).open("r", encoding="utf-8") as o:
+        results = json.load(o)
+        vulnz = list(result_parser.parse_results(results))
+        assert len(vulnz) == 1
+        assert vulnz[0].entry.title == "Information Disclosure - Suspicious Comments"
+        assert "// BUG:" in vulnz[0].technical_detail
+        assert "SPDX-License-Identifier" not in vulnz[0].technical_detail
+        assert "Valid from" not in vulnz[0].technical_detail
+
+
 def testParseResults_whenTimestampDisclosureInJsBundle_shouldSuppressBundleLiteral() -> (
     None
 ):
