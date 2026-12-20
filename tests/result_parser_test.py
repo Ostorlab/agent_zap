@@ -949,6 +949,45 @@ def testParseResults_whenSuspiciousCommentIsLicenseHeader_shouldSuppressSpdxHead
         assert "Valid from" not in vulnz[0].technical_detail
 
 
+def testIsNonDocumentHttpMethod_whenProbeMethod_shouldReturnTrue() -> None:
+    """Test detection of HTTP methods that do not request a browser-rendered document."""
+    assert result_parser.is_non_document_http_method("OPTIONS") is True
+    assert result_parser.is_non_document_http_method("TRACE") is True
+    assert result_parser.is_non_document_http_method("TRACK") is True
+    assert result_parser.is_non_document_http_method("PUT") is True
+    assert result_parser.is_non_document_http_method("PATCH") is True
+    assert result_parser.is_non_document_http_method("DELETE") is True
+    assert result_parser.is_non_document_http_method("PROPFIND") is True
+    assert result_parser.is_non_document_http_method(" options ") is True
+
+
+def testIsNonDocumentHttpMethod_whenDocumentMethod_shouldReturnFalse() -> None:
+    """Test that browser document request methods and missing values are not treated as probes."""
+    assert result_parser.is_non_document_http_method("GET") is False
+    assert result_parser.is_non_document_http_method("HEAD") is False
+    assert result_parser.is_non_document_http_method("POST") is False
+    assert result_parser.is_non_document_http_method(" post ") is False
+    assert result_parser.is_non_document_http_method(None) is False
+    assert result_parser.is_non_document_http_method("") is False
+
+
+def testParseResults_whenCspHeaderNotSetOnProbeMethod_shouldSuppressProbeResponses() -> (
+    None
+):
+    """Test that CSP Header Not Set alerts on non-document method probes are suppressed while the GET page is reported."""
+    with (
+        pathlib.Path(__file__).parent / "zap-csp-header-not-set-method-output.json"
+    ).open("r", encoding="utf-8") as o:
+        results = json.load(o)
+        vulnz = list(result_parser.parse_results(results))
+        assert len(vulnz) == 1
+        assert vulnz[0].entry.title == "Content Security Policy (CSP) Header Not Set"
+        assert (
+            vulnz[0].technical_detail
+            == "Content Security Policy (CSP) Header Not Set at https://app.thinkdmarc.com/login"
+        )
+
+
 def testParseResults_whenTimestampDisclosureInJsBundle_shouldSuppressBundleLiteral() -> (
     None
 ):
