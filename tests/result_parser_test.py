@@ -985,3 +985,55 @@ def testParseResults_whenTimestampDisclosureHasMixedInstances_shouldKeepPageOnly
     assert "1704114087" in findings[0].technical_detail
     assert "assets/index-DIkByiun.js" not in findings[0].technical_detail
     assert "1508970993" not in findings[0].technical_detail
+
+
+def testIsIncapsulaWafResource_whenIncapsulaResourcePath_shouldReturnTrue() -> None:
+    """Test detection of the Imperva/Incapsula WAF challenge resource path."""
+    assert (
+        result_parser.is_incapsula_waf_resource(
+            "https://my-amex.be/_Incapsula_Resource?SWJIYLWA=719d34d31c8e3a6e6fffd425f7e032f3&ns=4&cb=108749602"
+        )
+        is True
+    )
+    assert (
+        result_parser.is_incapsula_waf_resource("http://my-amex.be/_Incapsula_Resource")
+        is True
+    )
+
+
+def testIsIncapsulaWafResource_whenOtherPath_shouldReturnFalse() -> None:
+    """Test that application pages and nested or differently-cased paths are not suppressed."""
+    assert result_parser.is_incapsula_waf_resource("https://my-amex.be/") is False
+    assert (
+        result_parser.is_incapsula_waf_resource("https://my-amex.be/account") is False
+    )
+    assert (
+        result_parser.is_incapsula_waf_resource(
+            "https://my-amex.be/static/_Incapsula_Resource"
+        )
+        is False
+    )
+    assert (
+        result_parser.is_incapsula_waf_resource(
+            "https://my-amex.be/_incapsula_resource"
+        )
+        is False
+    )
+    assert result_parser.is_incapsula_waf_resource(None) is False
+    assert result_parser.is_incapsula_waf_resource("") is False
+
+
+def testParseResults_whenHttpsContentAvailableOverHttpForIncapsula_shouldSuppressWafResource() -> (
+    None
+):
+    """Test that an Incapsula WAF resource alert is suppressed while a genuine application page is reported."""
+    with (
+        pathlib.Path(__file__).parent
+        / "zap-https-content-available-http-incapsula-output.json"
+    ).open("r", encoding="utf-8") as o:
+        results = json.load(o)
+        vulnz = list(result_parser.parse_results(results))
+        assert len(vulnz) == 1
+        assert vulnz[0].entry.title == "HTTPS Content Available via HTTP"
+        assert "https://my-amex.be/account" in vulnz[0].technical_detail
+        assert "_Incapsula_Resource" not in vulnz[0].technical_detail

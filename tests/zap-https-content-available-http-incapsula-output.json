@@ -1,0 +1,62 @@
+{
+  "@version": "2.15.0",
+  "@generated": "Sun, 20 Dec 2026 00:00:00",
+  "site": [
+    {
+      "@name": "https://my-amex.be",
+      "@host": "my-amex.be",
+      "@port": "443",
+      "@ssl": "true",
+      "alerts": [
+        {
+          "pluginid": "10047",
+          "alertRef": "10047",
+          "alert": "HTTPS Content Available via HTTP",
+          "name": "HTTPS Content Available via HTTP",
+          "riskcode": "1",
+          "confidence": "2",
+          "riskdesc": "Low (Medium)",
+          "desc": "<p>Content which was initially accessed via HTTPS (i.e.: using SSL/TLS encryption) is also accessible via HTTP (without encryption).</p>",
+          "solution": "<p>Ensure that your web server, application server, load balancer, etc. is configured to only serve such content via HTTPS. Consider implementing HTTP Strict Transport Security.</p>",
+          "reference": "<p>https://cheatsheetseries.owasp.org/cheatsheets/HTTP_Strict_Transport_Security_Cheat_Sheet.html</p><p>https://community.owasp.org/Security_Headers</p><p>https://en.wikipedia.org/wiki/HTTP_Strict_Transport_Security</p><p>https://caniuse.com/stricttransportsecurity</p><p>https://datatracker.ietf.org/doc/html/rfc6797</p>",
+          "cweid": "311",
+          "wascid": "4",
+          "instances": [
+            {
+              "uri": "https://my-amex.be/_Incapsula_Resource?SWJIYLWA=719d34d31c8e3a6e6fffd425f7e032f3&ns=4&cb=108749602",
+              "method": "GET",
+              "param": "",
+              "attack": "",
+              "evidence": "http://my-amex.be/_Incapsula_Resource?SWJIYLWA=719d34d31c8e3a6e6fffd425f7e032f3&ns=4&cb=108749602"
+            }
+          ],
+          "otherinfo": "ZAP attempted to connect via: http://my-amex.be/_Incapsula_Resource?SWJIYLWA=719d34d31c8e3a6e6fffd425f7e032f3&ns=4&cb=108749602"
+        },
+        {
+          "pluginid": "10047",
+          "alertRef": "10047",
+          "alert": "HTTPS Content Available via HTTP",
+          "name": "HTTPS Content Available via HTTP",
+          "riskcode": "1",
+          "confidence": "2",
+          "riskdesc": "Low (Medium)",
+          "desc": "<p>Content which was initially accessed via HTTPS (i.e.: using SSL/TLS encryption) is also accessible via HTTP (without encryption).</p>",
+          "solution": "<p>Ensure that your web server, application server, load balancer, etc. is configured to only serve such content via HTTPS. Consider implementing HTTP Strict Transport Security.</p>",
+          "reference": "<p>https://cheatsheetseries.owasp.org/cheatsheets/HTTP_Strict_Transport_Security_Cheat_Sheet.html</p><p>https://community.owasp.org/Security_Headers</p><p>https://en.wikipedia.org/wiki/HTTP_Strict_Transport_Security</p><p>https://caniuse.com/stricttransportsecurity</p><p>https://datatracker.ietf.org/doc/html/rfc6797</p>",
+          "cweid": "311",
+          "wascid": "4",
+          "instances": [
+            {
+              "uri": "https://my-amex.be/account",
+              "method": "GET",
+              "param": "",
+              "attack": "",
+              "evidence": "http://my-amex.be/account"
+            }
+          ],
+          "otherinfo": "ZAP attempted to connect via: http://my-amex.be/account"
+        }
+      ]
+    }
+  ]
+}
