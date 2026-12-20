@@ -60,6 +60,7 @@ CROSS_ORIGIN_RESOURCE_POLICY_TITLE = (
     "Cross-Origin-Resource-Policy Header Missing or Invalid"
 )
 CSP_HEADER_NOT_SET_TITLE = "Content Security Policy (CSP) Header Not Set"
+HTTPS_CONTENT_AVAILABLE_VIA_HTTP_TITLE = "HTTPS Content Available via HTTP"
 
 # ZAP's "Relative Path Confusion" rule (active scanner 10051) appends a random path
 # to the scanned URL and raises an alert when the response contains relative resource
@@ -462,6 +463,29 @@ def is_js_bundle_uri(uri: str | None) -> bool:
     return _JS_BUNDLE_PATH_PATTERN.search(parse.urlparse(uri).path) is not None
 
 
+# ZAP's "HTTPS Content Available via HTTP" rule (active scanner 10047,
+# HttpsAsHttpScanRule) re-requests every HTTPS URL over HTTP and raises when the HTTP
+# endpoint responds with 200. Imperva/Incapsula's "/_Incapsula_Resource" path serves the
+# WAF's client-challenge asset: it is edge/protection infrastructure served over both
+# schemes, not application content, so no application data is exposed in cleartext.
+# Alerts on that resource are false positives.
+_INCAPSULA_RESOURCE_PATH = "/_Incapsula_Resource"
+
+
+def is_incapsula_waf_resource(uri: str | None) -> bool:
+    """Whether the alert's URI path is the Imperva/Incapsula WAF challenge resource.
+
+    Args:
+        uri: The raw ``uri`` of the alert instance, as produced by the ZAP rule.
+
+    Returns:
+        True when the URI path is ``/_Incapsula_Resource``, False otherwise.
+    """
+    if uri is None or uri == "":
+        return False
+    return parse.urlparse(uri).path == _INCAPSULA_RESOURCE_PATH
+
+
 # ZAP's "Information Disclosure - Suspicious Comments" rule (passive scanner 10027,
 # InformationDisclosureSuspiciousCommentsScanRule) lexes JavaScript responses and
 # matches every comment against payload words ("BUG", "BUGS", "TODO", "SELECT", ...)
@@ -560,26 +584,44 @@ def is_license_header_comment(otherinfo: str | None) -> bool:
 # the default threshold. Active scanners probe a URL with many HTTP methods (OPTIONS, TRACE,
 # PUT, PATCH, DELETE, WebDAV methods): an API endpoint answers those probes with a framework
 # HTML error page (e.g. 404/405) that lacks the CSP header, and the passive rule flags each
-# probe response. A browser only renders an HTML document for navigation methods (GET, HEAD
-# and POST); responses to the other methods are not browser-rendered documents, so the missing
-# CSP header is inapplicable there and those alerts are false positives. HTML documents
-# returned for GET, HEAD and POST still report.
+# probe response. Those non-document probes are false positives. Browsers render HTML documents
+# for GET navigations and POST form submissions, so GET and payload-free POST responses report;
+# HEAD carries no body but is retained conservatively alongside them. Active-scanner POST
+# probes that carry a param or attack payload are not genuine form submissions and are
+# suppressed too.
 _BROWSER_DOCUMENT_HTTP_METHODS = frozenset({"GET", "HEAD", "POST"})
 
 
-def is_non_document_http_method(method: str | None) -> bool:
-    """Whether the alert instance's HTTP method is not a browser document request method.
+def is_non_document_http_method(
+    method: str | None,
+    *,
+    param: str | None = None,
+    attack: str | None = None,
+) -> bool:
+    """Whether the alert instance is an HTTP method probe, not a document request.
 
     Args:
         method: The raw ``method`` of the alert instance, as produced by the ZAP rule.
+        param: The raw ``param`` of the alert instance; a non-empty value on POST marks a
+            scanner probe rather than a form submission.
+        attack: The raw ``attack`` payload of the alert instance; a non-empty value on POST
+            marks a scanner payload probe rather than a form submission.
 
     Returns:
-        True when the method is an HTTP method other than GET, HEAD and POST (e.g. OPTIONS,
-        TRACE, PUT, PATCH, DELETE), False otherwise.
+        True when the method is other than GET, HEAD and POST (e.g. OPTIONS, TRACE, PUT,
+        PATCH, DELETE), or when a POST instance carries a non-empty param/attack payload.
+        False otherwise.
     """
     if method is None or method.strip() == "":
         return False
-    return method.strip().upper() not in _BROWSER_DOCUMENT_HTTP_METHODS
+    normalized_method = method.strip().upper()
+    if normalized_method not in _BROWSER_DOCUMENT_HTTP_METHODS:
+        return True
+    if normalized_method == "POST":
+        has_param = param is not None and param.strip() != ""
+        has_attack = attack is not None and attack.strip() != ""
+        return has_param or has_attack
+    return False
 
 
 def _build_technical_detail(
@@ -708,7 +750,9 @@ def parse_results(results: dict[str, Any], scope_urls_regex: str | None = None):
                     continue
 
                 if title == CSP_HEADER_NOT_SET_TITLE and is_non_document_http_method(
-                    method=method
+                    method=method,
+                    param=param,
+                    attack=attack,
                 ):
                     continue
 
@@ -781,6 +825,12 @@ def parse_results(results: dict[str, Any], scope_urls_regex: str | None = None):
                     continue
 
                 if title == DANGEROUS_JS_FUNCTIONS_TITLE and is_js_bundle_uri(uri=uri):
+                    continue
+
+                if (
+                    title == HTTPS_CONTENT_AVAILABLE_VIA_HTTP_TITLE
+                    and is_incapsula_waf_resource(uri=uri)
+                ):
                     continue
 
                 technical_detail = _build_technical_detail(

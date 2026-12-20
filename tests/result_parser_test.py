@@ -971,6 +971,25 @@ def testIsNonDocumentHttpMethod_whenDocumentMethod_shouldReturnFalse() -> None:
     assert result_parser.is_non_document_http_method("") is False
 
 
+def testIsNonDocumentHttpMethod_whenPostProbeCarriesPayload_shouldReturnTrue() -> None:
+    """POST instances with a scanner param or attack payload are probes, not form posts."""
+    assert (
+        result_parser.is_non_document_http_method("POST", param="email") is True
+    )
+    assert (
+        result_parser.is_non_document_http_method("POST", attack="1' OR '1'='1") is True
+    )
+    assert (
+        result_parser.is_non_document_http_method(
+            "POST", param="email", attack="test@example.com"
+        )
+        is True
+    )
+    assert (
+        result_parser.is_non_document_http_method("POST", param=" ", attack="") is False
+    )
+
+
 def testParseResults_whenCspHeaderNotSetOnProbeMethod_shouldSuppressProbeResponses() -> (
     None
 ):
@@ -986,6 +1005,44 @@ def testParseResults_whenCspHeaderNotSetOnProbeMethod_shouldSuppressProbeRespons
             vulnz[0].technical_detail
             == "Content Security Policy (CSP) Header Not Set at https://app.thinkdmarc.com/login"
         )
+
+
+def testParseResults_whenCspHeaderNotSetOnPostFormSubmission_shouldReport() -> None:
+    """A payload-free POST form submission document still reports the missing CSP header."""
+    results = {
+        "site": [
+            {
+                "alerts": [
+                    {
+                        "pluginid": "10038",
+                        "alert": result_parser.CSP_HEADER_NOT_SET_TITLE,
+                        "name": result_parser.CSP_HEADER_NOT_SET_TITLE,
+                        "riskcode": "2",
+                        "confidence": "3",
+                        "riskdesc": "Medium (High)",
+                        "desc": "",
+                        "solution": "",
+                        "reference": "",
+                        "cweid": "693",
+                        "wascid": "15",
+                        "instances": [
+                            {
+                                "uri": "https://app.thinkdmarc.com/login",
+                                "method": "POST",
+                                "param": "",
+                                "attack": "",
+                                "evidence": "",
+                            }
+                        ],
+                        "otherinfo": "",
+                    }
+                ]
+            }
+        ]
+    }
+    vulnz = list(result_parser.parse_results(results))
+    assert len(vulnz) == 1
+    assert vulnz[0].entry.title == result_parser.CSP_HEADER_NOT_SET_TITLE
 
 
 def testParseResults_whenTimestampDisclosureInJsBundle_shouldSuppressBundleLiteral() -> (
@@ -1024,3 +1081,55 @@ def testParseResults_whenTimestampDisclosureHasMixedInstances_shouldKeepPageOnly
     assert "1704114087" in findings[0].technical_detail
     assert "assets/index-DIkByiun.js" not in findings[0].technical_detail
     assert "1508970993" not in findings[0].technical_detail
+
+
+def testIsIncapsulaWafResource_whenIncapsulaResourcePath_shouldReturnTrue() -> None:
+    """Test detection of the Imperva/Incapsula WAF challenge resource path."""
+    assert (
+        result_parser.is_incapsula_waf_resource(
+            "https://my-amex.be/_Incapsula_Resource?SWJIYLWA=719d34d31c8e3a6e6fffd425f7e032f3&ns=4&cb=108749602"
+        )
+        is True
+    )
+    assert (
+        result_parser.is_incapsula_waf_resource("http://my-amex.be/_Incapsula_Resource")
+        is True
+    )
+
+
+def testIsIncapsulaWafResource_whenOtherPath_shouldReturnFalse() -> None:
+    """Test that application pages and nested or differently-cased paths are not suppressed."""
+    assert result_parser.is_incapsula_waf_resource("https://my-amex.be/") is False
+    assert (
+        result_parser.is_incapsula_waf_resource("https://my-amex.be/account") is False
+    )
+    assert (
+        result_parser.is_incapsula_waf_resource(
+            "https://my-amex.be/static/_Incapsula_Resource"
+        )
+        is False
+    )
+    assert (
+        result_parser.is_incapsula_waf_resource(
+            "https://my-amex.be/_incapsula_resource"
+        )
+        is False
+    )
+    assert result_parser.is_incapsula_waf_resource(None) is False
+    assert result_parser.is_incapsula_waf_resource("") is False
+
+
+def testParseResults_whenHttpsContentAvailableOverHttpForIncapsula_shouldSuppressWafResource() -> (
+    None
+):
+    """Test that an Incapsula WAF resource alert is suppressed while a genuine application page is reported."""
+    with (
+        pathlib.Path(__file__).parent
+        / "zap-https-content-available-http-incapsula-output.json"
+    ).open("r", encoding="utf-8") as o:
+        results = json.load(o)
+        vulnz = list(result_parser.parse_results(results))
+        assert len(vulnz) == 1
+        assert vulnz[0].entry.title == "HTTPS Content Available via HTTP"
+        assert "https://my-amex.be/account" in vulnz[0].technical_detail
+        assert "_Incapsula_Resource" not in vulnz[0].technical_detail
