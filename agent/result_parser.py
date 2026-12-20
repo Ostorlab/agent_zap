@@ -59,6 +59,7 @@ SUSPICIOUS_COMMENTS_TITLE = "Information Disclosure - Suspicious Comments"
 CROSS_ORIGIN_RESOURCE_POLICY_TITLE = (
     "Cross-Origin-Resource-Policy Header Missing or Invalid"
 )
+HTTPS_CONTENT_AVAILABLE_VIA_HTTP_TITLE = "HTTPS Content Available via HTTP"
 
 # ZAP's "Relative Path Confusion" rule (active scanner 10051) appends a random path
 # to the scanned URL and raises an alert when the response contains relative resource
@@ -461,6 +462,29 @@ def is_js_bundle_uri(uri: str | None) -> bool:
     return _JS_BUNDLE_PATH_PATTERN.search(parse.urlparse(uri).path) is not None
 
 
+# ZAP's "HTTPS Content Available via HTTP" rule (active scanner 10047,
+# HttpsAsHttpScanRule) re-requests every HTTPS URL over HTTP and raises when the HTTP
+# endpoint responds with 200. Imperva/Incapsula's "/_Incapsula_Resource" path serves the
+# WAF's client-challenge asset: it is edge/protection infrastructure served over both
+# schemes, not application content, so no application data is exposed in cleartext.
+# Alerts on that resource are false positives.
+_INCAPSULA_RESOURCE_PATH = "/_Incapsula_Resource"
+
+
+def is_incapsula_waf_resource(uri: str | None) -> bool:
+    """Whether the alert's URI path is the Imperva/Incapsula WAF challenge resource.
+
+    Args:
+        uri: The raw ``uri`` of the alert instance, as produced by the ZAP rule.
+
+    Returns:
+        True when the URI path is ``/_Incapsula_Resource``, False otherwise.
+    """
+    if uri is None or uri == "":
+        return False
+    return parse.urlparse(uri).path == _INCAPSULA_RESOURCE_PATH
+
+
 # ZAP's "Information Disclosure - Suspicious Comments" rule (passive scanner 10027,
 # InformationDisclosureSuspiciousCommentsScanRule) lexes JavaScript responses and
 # matches every comment against payload words ("BUG", "BUGS", "TODO", "SELECT", ...)
@@ -748,6 +772,12 @@ def parse_results(results: dict[str, Any], scope_urls_regex: str | None = None):
                     continue
 
                 if title == DANGEROUS_JS_FUNCTIONS_TITLE and is_js_bundle_uri(uri=uri):
+                    continue
+
+                if (
+                    title == HTTPS_CONTENT_AVAILABLE_VIA_HTTP_TITLE
+                    and is_incapsula_waf_resource(uri=uri)
+                ):
                     continue
 
                 technical_detail = _build_technical_detail(
