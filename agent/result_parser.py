@@ -59,6 +59,7 @@ SUSPICIOUS_COMMENTS_TITLE = "Information Disclosure - Suspicious Comments"
 CROSS_ORIGIN_RESOURCE_POLICY_TITLE = (
     "Cross-Origin-Resource-Policy Header Missing or Invalid"
 )
+CSP_HEADER_NOT_SET_TITLE = "Content Security Policy (CSP) Header Not Set"
 HTTPS_CONTENT_AVAILABLE_VIA_HTTP_TITLE = "HTTPS Content Available via HTTP"
 
 # ZAP's "Relative Path Confusion" rule (active scanner 10051) appends a random path
@@ -578,6 +579,34 @@ def is_license_header_comment(otherinfo: str | None) -> bool:
     return _LICENSE_HEADER_COMMENT_PATTERN.search(otherinfo) is not None
 
 
+# ZAP's "Content Security Policy (CSP) Header Not Set" rule (passive scanner 10038,
+# ContentSecurityPolicyMissingScanRule) only reports HTML responses missing the CSP header at
+# the default threshold. Active scanners probe a URL with many HTTP methods (OPTIONS, TRACE,
+# PUT, PATCH, DELETE, WebDAV methods, and POST): an API endpoint answers those probes with a
+# framework HTML error page (e.g. 404/405) that lacks the CSP header, and the passive rule
+# flags each probe response. Those non-document probes are false positives. Browsers render
+# HTML documents for GET navigations and POST form submissions, but rule 10038's report
+# payload carries no status code, evidence, param or attack to distinguish a genuine form
+# submission from an active-scanner POST probe, so POST responses are suppressed as well.
+# HEAD carries no body but is retained conservatively alongside GET.
+_BROWSER_DOCUMENT_HTTP_METHODS = frozenset({"GET", "HEAD"})
+
+
+def is_non_document_http_method(method: str | None) -> bool:
+    """Whether the alert instance's HTTP method is not a browser document request method.
+
+    Args:
+        method: The raw ``method`` of the alert instance, as produced by the ZAP rule.
+
+    Returns:
+        True when the method is an HTTP method other than GET and HEAD (e.g. POST, OPTIONS,
+        TRACE, PUT, PATCH, DELETE), False otherwise.
+    """
+    if method is None or method.strip() == "":
+        return False
+    return method.strip().upper() not in _BROWSER_DOCUMENT_HTTP_METHODS
+
+
 def _build_technical_detail(
     title: str,
     target: str,
@@ -700,6 +729,11 @@ def parse_results(results: dict[str, Any], scope_urls_regex: str | None = None):
 
                 if title == RELATIVE_PATH_CONFUSION_TITLE and is_html_document_response(
                     otherinfo=alert.get("otherinfo")
+                ):
+                    continue
+
+                if title == CSP_HEADER_NOT_SET_TITLE and is_non_document_http_method(
+                    method=method
                 ):
                     continue
 
