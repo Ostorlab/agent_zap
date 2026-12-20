@@ -950,7 +950,9 @@ def testParseResults_whenSuspiciousCommentIsLicenseHeader_shouldSuppressSpdxHead
 
 
 def testIsNonDocumentHttpMethod_whenProbeMethod_shouldReturnTrue() -> None:
-    """Test detection of HTTP methods that do not request a browser-rendered document."""
+    """Test suppression of HTTP methods that are not retained browser document requests."""
+    assert result_parser.is_non_document_http_method("POST") is True
+    assert result_parser.is_non_document_http_method(" post ") is True
     assert result_parser.is_non_document_http_method("OPTIONS") is True
     assert result_parser.is_non_document_http_method("TRACE") is True
     assert result_parser.is_non_document_http_method("TRACK") is True
@@ -962,30 +964,11 @@ def testIsNonDocumentHttpMethod_whenProbeMethod_shouldReturnTrue() -> None:
 
 
 def testIsNonDocumentHttpMethod_whenDocumentMethod_shouldReturnFalse() -> None:
-    """Test that browser document request methods and missing values are not treated as probes."""
+    """Test that retained browser document request methods and missing values are not probes."""
     assert result_parser.is_non_document_http_method("GET") is False
     assert result_parser.is_non_document_http_method("HEAD") is False
-    assert result_parser.is_non_document_http_method("POST") is False
-    assert result_parser.is_non_document_http_method(" post ") is False
     assert result_parser.is_non_document_http_method(None) is False
     assert result_parser.is_non_document_http_method("") is False
-
-
-def testIsNonDocumentHttpMethod_whenPostProbeCarriesPayload_shouldReturnTrue() -> None:
-    """POST instances with a scanner param or attack payload are probes, not form posts."""
-    assert result_parser.is_non_document_http_method("POST", param="email") is True
-    assert (
-        result_parser.is_non_document_http_method("POST", attack="1' OR '1'='1") is True
-    )
-    assert (
-        result_parser.is_non_document_http_method(
-            "POST", param="email", attack="test@example.com"
-        )
-        is True
-    )
-    assert (
-        result_parser.is_non_document_http_method("POST", param=" ", attack="") is False
-    )
 
 
 def testParseResults_whenCspHeaderNotSetOnProbeMethod_shouldSuppressProbeResponses() -> (
@@ -1003,44 +986,6 @@ def testParseResults_whenCspHeaderNotSetOnProbeMethod_shouldSuppressProbeRespons
             vulnz[0].technical_detail
             == "Content Security Policy (CSP) Header Not Set at https://app.thinkdmarc.com/login"
         )
-
-
-def testParseResults_whenCspHeaderNotSetOnPostFormSubmission_shouldReport() -> None:
-    """A payload-free POST form submission document still reports the missing CSP header."""
-    results = {
-        "site": [
-            {
-                "alerts": [
-                    {
-                        "pluginid": "10038",
-                        "alert": result_parser.CSP_HEADER_NOT_SET_TITLE,
-                        "name": result_parser.CSP_HEADER_NOT_SET_TITLE,
-                        "riskcode": "2",
-                        "confidence": "3",
-                        "riskdesc": "Medium (High)",
-                        "desc": "",
-                        "solution": "",
-                        "reference": "",
-                        "cweid": "693",
-                        "wascid": "15",
-                        "instances": [
-                            {
-                                "uri": "https://app.thinkdmarc.com/login",
-                                "method": "POST",
-                                "param": "",
-                                "attack": "",
-                                "evidence": "",
-                            }
-                        ],
-                        "otherinfo": "",
-                    }
-                ]
-            }
-        ]
-    }
-    vulnz = list(result_parser.parse_results(results))
-    assert len(vulnz) == 1
-    assert vulnz[0].entry.title == result_parser.CSP_HEADER_NOT_SET_TITLE
 
 
 def testParseResults_whenTimestampDisclosureInJsBundle_shouldSuppressBundleLiteral() -> (

@@ -582,46 +582,29 @@ def is_license_header_comment(otherinfo: str | None) -> bool:
 # ZAP's "Content Security Policy (CSP) Header Not Set" rule (passive scanner 10038,
 # ContentSecurityPolicyMissingScanRule) only reports HTML responses missing the CSP header at
 # the default threshold. Active scanners probe a URL with many HTTP methods (OPTIONS, TRACE,
-# PUT, PATCH, DELETE, WebDAV methods): an API endpoint answers those probes with a framework
-# HTML error page (e.g. 404/405) that lacks the CSP header, and the passive rule flags each
-# probe response. Those non-document probes are false positives. Browsers render HTML documents
-# for GET navigations and POST form submissions, so GET and payload-free POST responses report;
-# HEAD carries no body but is retained conservatively alongside them. Active-scanner POST
-# probes that carry a param or attack payload are not genuine form submissions and are
-# suppressed too.
-_BROWSER_DOCUMENT_HTTP_METHODS = frozenset({"GET", "HEAD", "POST"})
+# PUT, PATCH, DELETE, WebDAV methods, and POST): an API endpoint answers those probes with a
+# framework HTML error page (e.g. 404/405) that lacks the CSP header, and the passive rule
+# flags each probe response. Those non-document probes are false positives. Browsers render
+# HTML documents for GET navigations and POST form submissions, but rule 10038's report
+# payload carries no status code, evidence, param or attack to distinguish a genuine form
+# submission from an active-scanner POST probe, so POST responses are suppressed as well.
+# HEAD carries no body but is retained conservatively alongside GET.
+_BROWSER_DOCUMENT_HTTP_METHODS = frozenset({"GET", "HEAD"})
 
 
-def is_non_document_http_method(
-    method: str | None,
-    *,
-    param: str | None = None,
-    attack: str | None = None,
-) -> bool:
-    """Whether the alert instance is an HTTP method probe, not a document request.
+def is_non_document_http_method(method: str | None) -> bool:
+    """Whether the alert instance's HTTP method is not a browser document request method.
 
     Args:
         method: The raw ``method`` of the alert instance, as produced by the ZAP rule.
-        param: The raw ``param`` of the alert instance; a non-empty value on POST marks a
-            scanner probe rather than a form submission.
-        attack: The raw ``attack`` payload of the alert instance; a non-empty value on POST
-            marks a scanner payload probe rather than a form submission.
 
     Returns:
-        True when the method is other than GET, HEAD and POST (e.g. OPTIONS, TRACE, PUT,
-        PATCH, DELETE), or when a POST instance carries a non-empty param/attack payload.
-        False otherwise.
+        True when the method is an HTTP method other than GET and HEAD (e.g. POST, OPTIONS,
+        TRACE, PUT, PATCH, DELETE), False otherwise.
     """
     if method is None or method.strip() == "":
         return False
-    normalized_method = method.strip().upper()
-    if normalized_method not in _BROWSER_DOCUMENT_HTTP_METHODS:
-        return True
-    if normalized_method == "POST":
-        has_param = param is not None and param.strip() != ""
-        has_attack = attack is not None and attack.strip() != ""
-        return has_param or has_attack
-    return False
+    return method.strip().upper() not in _BROWSER_DOCUMENT_HTTP_METHODS
 
 
 def _build_technical_detail(
@@ -750,9 +733,7 @@ def parse_results(results: dict[str, Any], scope_urls_regex: str | None = None):
                     continue
 
                 if title == CSP_HEADER_NOT_SET_TITLE and is_non_document_http_method(
-                    method=method,
-                    param=param,
-                    attack=attack,
+                    method=method
                 ):
                     continue
 

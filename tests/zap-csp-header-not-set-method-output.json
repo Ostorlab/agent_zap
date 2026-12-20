@@ -53,8 +53,8 @@
             {
               "uri": "https://app.thinkdmarc.com/auth/data",
               "method": "POST",
-              "param": "email",
-              "attack": "test@example.com",
+              "param": "",
+              "attack": "",
               "evidence": ""
             },
             {
