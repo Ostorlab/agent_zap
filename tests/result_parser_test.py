@@ -973,9 +973,7 @@ def testIsNonDocumentHttpMethod_whenDocumentMethod_shouldReturnFalse() -> None:
 
 def testIsNonDocumentHttpMethod_whenPostProbeCarriesPayload_shouldReturnTrue() -> None:
     """POST instances with a scanner param or attack payload are probes, not form posts."""
-    assert (
-        result_parser.is_non_document_http_method("POST", param="email") is True
-    )
+    assert result_parser.is_non_document_http_method("POST", param="email") is True
     assert (
         result_parser.is_non_document_http_method("POST", attack="1' OR '1'='1") is True
     )
