@@ -1110,6 +1110,14 @@ def testIsSmallRedirectBody_whenLargeExcessOrMissingSizes_shouldReturnFalse() ->
         result_parser.is_small_redirect_body(
             "Location header URI length: 25 [https://my-amex.be/fr-be/].\n\n"
             "Predicted response size: 325.\n\n"
+            "Response Body Length: 426."
+        )
+        is False
+    )
+    assert (
+        result_parser.is_small_redirect_body(
+            "Location header URI length: 25 [https://my-amex.be/fr-be/].\n\n"
+            "Predicted response size: 325.\n\n"
             "Response Body Length: 325."
         )
         is False
