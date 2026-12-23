@@ -28,24 +28,7 @@
               "param": "",
               "attack": "",
               "evidence": ""
-            }
-          ],
-          "otherinfo": "Location header URI length: 25 [https://my-amex.be/fr-be/].\n\nPredicted response size: 325.\n\nResponse Body Length: 346."
-        },
-        {
-          "pluginid": "10044",
-          "alertRef": "10044-1",
-          "alert": "Big Redirect Detected (Potential Sensitive Information Leak)",
-          "name": "Big Redirect Detected (Potential Sensitive Information Leak)",
-          "riskcode": "1",
-          "confidence": "2",
-          "riskdesc": "Low (Medium)",
-          "desc": "<p>The server has responded with a redirect that seems to provide a large response. This may indicate that although the server sent a redirect it also responded with body content (which may include sensitive details, PII, etc.).</p>",
-          "solution": "<p>Ensure that no sensitive information is leaked via redirect responses. Redirect responses should have almost no content.</p>",
-          "reference": "<p>https://owasp.org/www-project-top-ten/2017/A3_2017-Sensitive_Data_Exposure</p>",
-          "cweid": "201",
-          "wascid": "13",
-          "instances": [
+            },
             {
               "uri": "https://my-amex.be/deep-link",
               "method": "GET",
@@ -54,7 +37,7 @@
               "evidence": ""
             }
           ],
-          "otherinfo": "Location header URI length: 25 [https://my-amex.be/fr-be/].\n\nPredicted response size: 325.\n\nResponse Body Length: 1200."
+          "otherinfo": "Location header URI length: 25 [https://my-amex.be/fr-be/].\n\nPredicted response size: 325.\n\nResponse Body Length: 346.\nLocation header URI length: 25 [https://my-amex.be/fr-be/].\n\nPredicted response size: 325.\n\nResponse Body Length: 1200."
         }
       ]
     }

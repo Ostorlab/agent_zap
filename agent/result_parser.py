@@ -496,34 +496,58 @@ def is_incapsula_waf_resource(uri: str | None) -> bool:
 # a small response and does not demonstrate the "large response" premise, regardless of
 # how long the Location header is, so those alerts are false positives. Genuinely
 # over-sized redirect bodies keep reporting.
+#
+# ZAP merges same-rule alerts for a site into one alert item with an ``instances`` list
+# and concatenates each entry's extra info in ``otherinfo``, so every size pair is read
+# from a line start (the Location header value in the first line cannot shadow the
+# measurements) and aligned with its instance.
 _BIG_REDIRECT_MAX_SMALL_BODY_BYTES = 512
-_BIG_REDIRECT_PREDICTED_SIZE_PATTERN = re.compile(r"Predicted response size:\s*(\d+)")
-_BIG_REDIRECT_BODY_LENGTH_PATTERN = re.compile(r"Response Body Length:\s*(\d+)")
+_BIG_REDIRECT_PREDICTED_SIZE_PATTERN = re.compile(
+    r"^Predicted response size:\s*(\d+)", re.MULTILINE
+)
+_BIG_REDIRECT_BODY_LENGTH_PATTERN = re.compile(
+    r"^Response Body Length:\s*(\d+)", re.MULTILINE
+)
 
 
-def is_small_redirect_body(otherinfo: str | None) -> bool:
-    """Whether a Big Redirect alert reports a small response body.
+def parse_big_redirect_size_pairs(otherinfo: str | None) -> list[tuple[int, int]]:
+    """Extract the predicted size and response body length pairs from the alert extra info.
 
     Args:
         otherinfo: The raw ``otherinfo`` of the alert, as produced by the ZAP rule.
 
     Returns:
-        True when the rule's extra info reports both the predicted response size and the
-        response body length, the body exceeds the predicted size, and the body length is
-        at most ``_BIG_REDIRECT_MAX_SMALL_BODY_BYTES`` bytes, False otherwise.
+        A list of ``(predicted_size, body_length)`` pairs in the order they appear in
+        ``otherinfo``. Empty when ``otherinfo`` is missing or does not carry one
+        predicted size and one body length per entry.
     """
     if otherinfo is None:
-        return False
-    predicted_size_match = _BIG_REDIRECT_PREDICTED_SIZE_PATTERN.search(otherinfo)
-    body_length_match = _BIG_REDIRECT_BODY_LENGTH_PATTERN.search(otherinfo)
-    if predicted_size_match is None or body_length_match is None:
-        return False
-    body_length = int(body_length_match.group(1))
-    return (
-        int(predicted_size_match.group(1))
-        < body_length
-        <= _BIG_REDIRECT_MAX_SMALL_BODY_BYTES
-    )
+        return []
+    predicted_sizes = [
+        int(match.group(1))
+        for match in _BIG_REDIRECT_PREDICTED_SIZE_PATTERN.finditer(otherinfo)
+    ]
+    body_lengths = [
+        int(match.group(1))
+        for match in _BIG_REDIRECT_BODY_LENGTH_PATTERN.finditer(otherinfo)
+    ]
+    if len(predicted_sizes) == 0 or len(predicted_sizes) != len(body_lengths):
+        return []
+    return list(zip(predicted_sizes, body_lengths))
+
+
+def is_small_redirect_body(predicted_size: int, body_length: int) -> bool:
+    """Whether a Big Redirect alert's reported response body is small.
+
+    Args:
+        predicted_size: The predicted response size reported by the alert.
+        body_length: The reported response body length.
+
+    Returns:
+        True when the body exceeds the predicted size and is at most
+        ``_BIG_REDIRECT_MAX_SMALL_BODY_BYTES`` bytes, False otherwise.
+    """
+    return predicted_size < body_length <= _BIG_REDIRECT_MAX_SMALL_BODY_BYTES
 
 
 # ZAP's "Information Disclosure - Suspicious Comments" rule (passive scanner 10027,
@@ -746,10 +770,20 @@ def parse_results(results: dict[str, Any], scope_urls_regex: str | None = None):
             ):
                 continue
 
-            if title == BIG_REDIRECT_TITLE and is_small_redirect_body(
-                otherinfo=alert.get("otherinfo")
-            ):
-                continue
+            instances = alert.get("instances", [])
+            big_redirect_small_instances: set[int] = set()
+            if title == BIG_REDIRECT_TITLE:
+                size_pairs = parse_big_redirect_size_pairs(alert.get("otherinfo"))
+                if len(size_pairs) == len(instances):
+                    big_redirect_small_instances = {
+                        index
+                        for index, (predicted_size, body_length) in enumerate(
+                            size_pairs
+                        )
+                        if is_small_redirect_body(
+                            predicted_size=predicted_size, body_length=body_length
+                        )
+                    }
 
             description = md(alert.get("desc"))
             recommendation = md(alert.get("solution"))
@@ -765,7 +799,7 @@ def parse_results(results: dict[str, Any], scope_urls_regex: str | None = None):
             references[f"cwe-{cweid}"] = (
                 f"https://nvd.nist.gov/vuln/detail/{cweid}.html"
             )
-            for instance in alert.get("instances"):
+            for instance_index, instance in enumerate(instances):
                 uri = instance.get("uri")
                 method = instance.get("method")
                 param = instance.get("param")
@@ -856,6 +890,12 @@ def parse_results(results: dict[str, Any], scope_urls_regex: str | None = None):
                 if (
                     title == HTTPS_CONTENT_AVAILABLE_VIA_HTTP_TITLE
                     and is_incapsula_waf_resource(uri=uri)
+                ):
+                    continue
+
+                if (
+                    title == BIG_REDIRECT_TITLE
+                    and instance_index in big_redirect_small_instances
                 ):
                     continue
 
