@@ -64,6 +64,7 @@ CROSS_ORIGIN_OPENER_POLICY_TITLE = (
 )
 CSP_HEADER_NOT_SET_TITLE = "Content Security Policy (CSP) Header Not Set"
 HTTPS_CONTENT_AVAILABLE_VIA_HTTP_TITLE = "HTTPS Content Available via HTTP"
+PERMISSIONS_POLICY_HEADER_NOT_SET_TITLE = "Permissions Policy Header Not Set"
 BIG_REDIRECT_TITLE = "Big Redirect Detected (Potential Sensitive Information Leak)"
 
 # ZAP's "Relative Path Confusion" rule (active scanner 10051) appends a random path
@@ -927,6 +928,15 @@ def parse_results(results: dict[str, Any], scope_urls_regex: str | None = None):
                     continue
 
                 if title == DANGEROUS_JS_FUNCTIONS_TITLE and is_js_bundle_uri(uri=uri):
+                    continue
+
+                # Permissions-Policy is a document policy applied to the page (top-level
+                # document or iframe), not to a script subresource. Flagging its absence
+                # on a standalone JavaScript bundle is a false positive.
+                if (
+                    title == PERMISSIONS_POLICY_HEADER_NOT_SET_TITLE
+                    and is_js_bundle_uri(uri=uri)
+                ):
                     continue
 
                 if (

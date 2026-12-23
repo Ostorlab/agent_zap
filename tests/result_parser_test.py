@@ -1139,6 +1139,24 @@ def testParseResults_whenHttpsContentAvailableOverHttpForIncapsula_shouldSuppres
         assert "_Incapsula_Resource" not in vulnz[0].technical_detail
 
 
+def testParseResults_whenPermissionsPolicyMissingOnJsBundle_shouldSuppressBundleInstance() -> (
+    None
+):
+    """Test that a Permissions Policy alert on a JS bundle is suppressed while the HTML page is reported."""
+    with (
+        pathlib.Path(__file__).parent
+        / "zap-permissions-policy-header-not-set-js-bundle-output.json"
+    ).open("r", encoding="utf-8") as o:
+        results = json.load(o)
+        vulnz = list(result_parser.parse_results(results))
+        assert len(vulnz) == 1
+        assert vulnz[0].entry.title == "Permissions Policy Header Not Set"
+        assert (
+            vulnz[0].technical_detail
+            == "Permissions Policy Header Not Set at https://pigment.app/"
+        )
+
+
 def testParseBigRedirectSizePairs_whenSingleAndMergedExtraInfo_shouldReturnPairsInOrder() -> (
     None
 ):
