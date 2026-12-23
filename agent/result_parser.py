@@ -59,6 +59,9 @@ SUSPICIOUS_COMMENTS_TITLE = "Information Disclosure - Suspicious Comments"
 CROSS_ORIGIN_RESOURCE_POLICY_TITLE = (
     "Cross-Origin-Resource-Policy Header Missing or Invalid"
 )
+CROSS_ORIGIN_OPENER_POLICY_TITLE = (
+    "Cross-Origin-Opener-Policy Header Missing or Invalid"
+)
 CSP_HEADER_NOT_SET_TITLE = "Content Security Policy (CSP) Header Not Set"
 HTTPS_CONTENT_AVAILABLE_VIA_HTTP_TITLE = "HTTPS Content Available via HTTP"
 
@@ -437,6 +440,38 @@ def is_missing_corp_header(evidence: str | None) -> bool:
     return evidence is None or evidence == ""
 
 
+# ZAP's "Cross-Origin-Opener-Policy Header Missing or Invalid" alert is the COOP sub-rule of
+# the "Insufficient Site Isolation Against Spectre" passive scanner (active rule 90004,
+# SiteIsolationScanRule, alert ref 90004-3). The sub-rule accepts only the "same-origin"
+# directive and reports every other header value as missing or invalid, including the legal
+# non-default directives defined by the HTML spec ("same-origin-allow-popups" and
+# "noopener-allow-popups"). A present header carrying one of those valid directives is neither
+# missing nor invalid, so those alerts are false positives. The HTML spec parses the header
+# as an RFC 8941 structured field token, whose value is case-sensitive: mixed-case forms do
+# not match any recognised token and browsers fall back to the default "unsafe-none", so
+# only the exact lowercase tokens are suppressed. The default opt-out "unsafe-none" and
+# unrecognised values also still report.
+_VALID_ISOLATING_COOP_DIRECTIVES = frozenset(
+    {"same-origin", "same-origin-allow-popups", "noopener-allow-popups"}
+)
+
+
+def is_valid_coop_directive(evidence: str | None) -> bool:
+    """Whether the alert's evidence is an exact valid isolating COOP directive.
+
+    Args:
+        evidence: The raw ``evidence`` of the alert instance, as produced by the ZAP rule.
+
+    Returns:
+        True when the trimmed evidence is exactly one of the case-sensitive
+        Cross-Origin-Opener-Policy token values ``same-origin``,
+        ``same-origin-allow-popups`` or ``noopener-allow-popups``, False otherwise.
+    """
+    if evidence is None:
+        return False
+    return evidence.strip() in _VALID_ISOLATING_COOP_DIRECTIVES
+
+
 # ZAP's "Dangerous JS Functions" rule (passive scanner 10110, JsFunctionScanRule) scans
 # HTML <script> elements and the bodies of JavaScript responses for dangerous function
 # tokens (eval, $eval, trustAsHtml, bypassSecurityTrust*, ...) and raises an alert whenever
@@ -789,6 +824,13 @@ def parse_results(results: dict[str, Any], scope_urls_regex: str | None = None):
                     results.get("@version") == "2.15.0"
                     and title == CROSS_ORIGIN_RESOURCE_POLICY_TITLE
                     and is_missing_corp_header(evidence=evidence)
+                ):
+                    continue
+
+                if (
+                    results.get("@version") == "2.15.0"
+                    and title == CROSS_ORIGIN_OPENER_POLICY_TITLE
+                    and is_valid_coop_directive(evidence=evidence)
                 ):
                     continue
 

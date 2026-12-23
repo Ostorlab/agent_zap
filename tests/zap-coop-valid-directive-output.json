@@ -1,0 +1,62 @@
+{
+  "@version": "2.15.0",
+  "@generated": "Mon, 23 Dec 2026 00:00:00",
+  "site": [
+    {
+      "@name": "https://pigment.app",
+      "@host": "pigment.app",
+      "@port": "443",
+      "@ssl": "true",
+      "alerts": [
+        {
+          "pluginid": "90004",
+          "alertRef": "90004-3",
+          "alert": "Cross-Origin-Opener-Policy Header Missing or Invalid",
+          "name": "Cross-Origin-Opener-Policy Header Missing or Invalid",
+          "riskcode": "1",
+          "confidence": "2",
+          "riskdesc": "Low (Medium)",
+          "desc": "<p>Cross-Origin-Opener-Policy header is an optional header that allows a site to control if others included documents share the same browsing context. Sharing the same browsing context with untrusted documents might lead to data leak.</p>",
+          "solution": "<p>Ensure that the application/web server sets the Cross-Origin-Opener-Policy header appropriately, and that it sets the Cross-Origin-Opener-Policy header to 'same-origin' for all web pages.</p>",
+          "reference": "<p>https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Cross-Origin-Opener-Policy</p>",
+          "cweid": "693",
+          "wascid": "14",
+          "instances": [
+            {
+              "uri": "https://pigment.app",
+              "method": "GET",
+              "param": "Cross-Origin-Opener-Policy",
+              "attack": "",
+              "evidence": "same-origin-allow-popups"
+            }
+          ],
+          "otherinfo": ""
+        },
+        {
+          "pluginid": "90004",
+          "alertRef": "90004-3",
+          "alert": "Cross-Origin-Opener-Policy Header Missing or Invalid",
+          "name": "Cross-Origin-Opener-Policy Header Missing or Invalid",
+          "riskcode": "1",
+          "confidence": "2",
+          "riskdesc": "Low (Medium)",
+          "desc": "<p>Cross-Origin-Opener-Policy header is an optional header that allows a site to control if others included documents share the same browsing context. Sharing the same browsing context with untrusted documents might lead to data leak.</p>",
+          "solution": "<p>Ensure that the application/web server sets the Cross-Origin-Opener-Policy header appropriately, and that it sets the Cross-Origin-Opener-Policy header to 'same-origin' for all web pages.</p>",
+          "reference": "<p>https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Cross-Origin-Opener-Policy</p>",
+          "cweid": "693",
+          "wascid": "14",
+          "instances": [
+            {
+              "uri": "https://pigment.app/account",
+              "method": "GET",
+              "param": "Cross-Origin-Opener-Policy",
+              "attack": "",
+              "evidence": "bogus-directive"
+            }
+          ],
+          "otherinfo": ""
+        }
+      ]
+    }
+  ]
+}
