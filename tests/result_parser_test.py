@@ -560,6 +560,67 @@ def testParseResults_whenCorpEvidenceIsEmptyOnOtherVersions_preservesAlerts(
     assert any("same-site" in finding.technical_detail for finding in findings)
 
 
+def testIsValidCoopDirective_whenValidDirective_shouldReturnTrue() -> None:
+    """Test detection of a legal isolating Cross-Origin-Opener-Policy directive."""
+    assert result_parser.is_valid_coop_directive("same-origin") is True
+    assert result_parser.is_valid_coop_directive("same-origin-allow-popups") is True
+    assert result_parser.is_valid_coop_directive(" noopener-allow-popups ") is True
+
+
+def testIsValidCoopDirective_whenOptOutOrInvalid_shouldReturnFalse() -> None:
+    """Test that the default opt-out, wrong-case and unrecognised COOP values report."""
+    assert result_parser.is_valid_coop_directive("unsafe-none") is False
+    assert result_parser.is_valid_coop_directive("bogus-directive") is False
+    assert result_parser.is_valid_coop_directive("Same-Origin-Allow-Popups") is False
+    assert result_parser.is_valid_coop_directive("SAME-ORIGIN") is False
+    assert result_parser.is_valid_coop_directive("") is False
+    assert result_parser.is_valid_coop_directive(None) is False
+
+
+def testParseResults_whenCoopHeaderHasValidDirective_shouldSuppressValidDirective() -> (
+    None
+):
+    """Test that a COOP alert carrying a valid directive is suppressed while an invalid one is reported."""
+    with (pathlib.Path(__file__).parent / "zap-coop-valid-directive-output.json").open(
+        "r", encoding="utf-8"
+    ) as o:
+        results = json.load(o)
+        vulnz = list(result_parser.parse_results(results))
+        assert len(vulnz) == 1
+        assert (
+            vulnz[0].entry.title
+            == "Cross-Origin-Opener-Policy Header Missing or Invalid"
+        )
+        assert "bogus-directive" in vulnz[0].technical_detail
+        assert "same-origin-allow-popups" not in vulnz[0].technical_detail
+
+
+@pytest.mark.parametrize("version", ["2.16.0", "2.17.0", None])
+def testParseResults_whenCoopValidDirectiveOnOtherVersions_preservesAlerts(
+    version: str | None,
+) -> None:
+    """Only verified ZAP versions suppress valid COOP directives."""
+    with (pathlib.Path(__file__).parent / "zap-coop-valid-directive-output.json").open(
+        "r", encoding="utf-8"
+    ) as report:
+        results = json.load(report)
+    if version is None:
+        results.pop("@version")
+    else:
+        results["@version"] = version
+
+    findings = list(result_parser.parse_results(results))
+
+    assert len(findings) == 2
+    assert all(
+        finding.entry.title == "Cross-Origin-Opener-Policy Header Missing or Invalid"
+        for finding in findings
+    )
+    assert any(
+        "same-origin-allow-popups" in finding.technical_detail for finding in findings
+    )
+
+
 def testIsHotjarAnalyticsStorageKey_whenHotjarKey_shouldReturnTrue() -> None:
     """Test detection of a Hotjar analytics identifier as a browser-storage key."""
     assert result_parser.is_hotjar_analytics_storage_key("hjActiveViewportIds") is True
