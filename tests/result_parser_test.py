@@ -1090,14 +1090,22 @@ def testIsSmallRedirectBody_whenSmallExcess_shouldReturnTrue() -> None:
         result_parser.is_small_redirect_body(
             "Location header URI length: 25 [https://my-amex.be/fr-be/].\n"
             "Predicted response size: 325.\n"
-            "Response Body Length: 425."
+            "Response Body Length: 512."
         )
         is True
     )
 
 
-def testIsSmallRedirectBody_whenLargeExcessOrMissingSizes_shouldReturnFalse() -> None:
-    """Test that a large excess and unparseable extra info are not small redirect bodies."""
+def testIsSmallRedirectBody_whenLargeBodyOrMissingSizes_shouldReturnFalse() -> None:
+    """Test that larger bodies, long-Location predictions and unparseable extra info are not small redirect bodies."""
+    assert (
+        result_parser.is_small_redirect_body(
+            "Location header URI length: 25 [https://my-amex.be/fr-be/].\n\n"
+            "Predicted response size: 325.\n\n"
+            "Response Body Length: 513."
+        )
+        is False
+    )
     assert (
         result_parser.is_small_redirect_body(
             "Location header URI length: 25 [https://my-amex.be/fr-be/].\n\n"
@@ -1108,9 +1116,10 @@ def testIsSmallRedirectBody_whenLargeExcessOrMissingSizes_shouldReturnFalse() ->
     )
     assert (
         result_parser.is_small_redirect_body(
-            "Location header URI length: 25 [https://my-amex.be/fr-be/].\n\n"
-            "Predicted response size: 325.\n\n"
-            "Response Body Length: 426."
+            "Location header URI length: 500 "
+            "[https://my-amex.be/fr-be/?redirect=" + "a" * 450 + "].\n\n"
+            "Predicted response size: 800.\n\n"
+            "Response Body Length: 850."
         )
         is False
     )

@@ -492,25 +492,25 @@ def is_incapsula_waf_resource(uri: str | None) -> bool:
 # Location header length plus 300 bytes and raises an alert whenever the actual body is
 # larger than that prediction. Any excess, even a few dozen bytes over the prediction,
 # is reported as a possible PII leak although the alert records only the sizes and the
-# Location header, never the body content. A redirect body that exceeds the predicted
-# size by only a small margin is still a small response and does not demonstrate the
-# "large response" premise, so those alerts are false positives. Genuinely over-sized
-# redirect bodies keep reporting.
-_BIG_REDIRECT_SMALL_BODY_EXCESS_BYTES = 100
+# Location header, never the body content. A redirect body of at most 512 bytes is still
+# a small response and does not demonstrate the "large response" premise, regardless of
+# how long the Location header is, so those alerts are false positives. Genuinely
+# over-sized redirect bodies keep reporting.
+_BIG_REDIRECT_MAX_SMALL_BODY_BYTES = 512
 _BIG_REDIRECT_PREDICTED_SIZE_PATTERN = re.compile(r"Predicted response size:\s*(\d+)")
 _BIG_REDIRECT_BODY_LENGTH_PATTERN = re.compile(r"Response Body Length:\s*(\d+)")
 
 
 def is_small_redirect_body(otherinfo: str | None) -> bool:
-    """Whether a Big Redirect alert's body only slightly exceeds the predicted size.
+    """Whether a Big Redirect alert reports a small response body.
 
     Args:
         otherinfo: The raw ``otherinfo`` of the alert, as produced by the ZAP rule.
 
     Returns:
         True when the rule's extra info reports both the predicted response size and the
-        response body length and the body exceeds the predicted size by at most
-        ``_BIG_REDIRECT_SMALL_BODY_EXCESS_BYTES`` bytes, False otherwise.
+        response body length, the body exceeds the predicted size, and the body length is
+        at most ``_BIG_REDIRECT_MAX_SMALL_BODY_BYTES`` bytes, False otherwise.
     """
     if otherinfo is None:
         return False
@@ -518,8 +518,12 @@ def is_small_redirect_body(otherinfo: str | None) -> bool:
     body_length_match = _BIG_REDIRECT_BODY_LENGTH_PATTERN.search(otherinfo)
     if predicted_size_match is None or body_length_match is None:
         return False
-    excess = int(body_length_match.group(1)) - int(predicted_size_match.group(1))
-    return 0 < excess <= _BIG_REDIRECT_SMALL_BODY_EXCESS_BYTES
+    body_length = int(body_length_match.group(1))
+    return (
+        int(predicted_size_match.group(1))
+        < body_length
+        <= _BIG_REDIRECT_MAX_SMALL_BODY_BYTES
+    )
 
 
 # ZAP's "Information Disclosure - Suspicious Comments" rule (passive scanner 10027,
