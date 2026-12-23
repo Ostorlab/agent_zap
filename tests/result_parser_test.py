@@ -1137,3 +1137,114 @@ def testParseResults_whenHttpsContentAvailableOverHttpForIncapsula_shouldSuppres
         assert vulnz[0].entry.title == "HTTPS Content Available via HTTP"
         assert "https://my-amex.be/account" in vulnz[0].technical_detail
         assert "_Incapsula_Resource" not in vulnz[0].technical_detail
+
+
+def testParseBigRedirectSizePairs_whenSingleAndMergedExtraInfo_shouldReturnPairsInOrder() -> (
+    None
+):
+    """Test parsing the reported size pairs from single and merged Big Redirect extra info."""
+    single_otherinfo = (
+        "Location header URI length: 25 [https://my-amex.be/fr-be/].\n\n"
+        "Predicted response size: 325.\n\n"
+        "Response Body Length: 346."
+    )
+    merged_otherinfo = (
+        f"{single_otherinfo}\n"
+        "Location header URI length: 25 [https://my-amex.be/fr-be/].\n\n"
+        "Predicted response size: 325.\n\n"
+        "Response Body Length: 1200."
+    )
+    assert result_parser.parse_big_redirect_size_pairs(single_otherinfo) == [(325, 346)]
+    assert result_parser.parse_big_redirect_size_pairs(merged_otherinfo) == [
+        (325, 346),
+        (325, 1200),
+    ]
+
+
+def testParseBigRedirectSizePairs_whenMalformedExtraInfo_shouldReturnEmpty() -> None:
+    """Test that missing, mismatched or inline-spoofed measurements yield no size pairs."""
+    assert result_parser.parse_big_redirect_size_pairs(
+        "Location header URI length: 50 "
+        "[https://my-amex.be/?q=Predicted response size: 1 "
+        "Response Body Length: 100].\n"
+        "Predicted response size: 800.\n"
+        "Response Body Length: 850."
+    ) == [(800, 850)]
+    assert (
+        result_parser.parse_big_redirect_size_pairs(
+            "Predicted response size: 325.\n"
+            "Response Body Length: 346.\n"
+            "Predicted response size: 400."
+        )
+        == []
+    )
+    assert (
+        result_parser.parse_big_redirect_size_pairs("Predicted response size: 325.")
+        == []
+    )
+    assert (
+        result_parser.parse_big_redirect_size_pairs("Response Body Length: 346.") == []
+    )
+    assert result_parser.parse_big_redirect_size_pairs(None) == []
+    assert result_parser.parse_big_redirect_size_pairs("") == []
+
+
+def testIsSmallRedirectBody_whenBodyAbovePredictionAndAtMost512_shouldReturnTrue() -> (
+    None
+):
+    """Test that a Big Redirect body above its prediction and at most 512 bytes is small."""
+    assert result_parser.is_small_redirect_body(325, 346) is True
+    assert result_parser.is_small_redirect_body(325, 512) is True
+
+
+def testIsSmallRedirectBody_whenBodyTooLargeOrNotAbovePrediction_shouldReturnFalse() -> (
+    None
+):
+    """Test that larger bodies and bodies not above the prediction are not small."""
+    assert result_parser.is_small_redirect_body(325, 513) is False
+    assert result_parser.is_small_redirect_body(325, 1200) is False
+    assert result_parser.is_small_redirect_body(800, 850) is False
+    assert result_parser.is_small_redirect_body(325, 325) is False
+    assert result_parser.is_small_redirect_body(800, 346) is False
+
+
+def testParseResults_whenBigRedirectMergedAlertHasMixedSizes_shouldSuppressSmallInstanceOnly() -> (
+    None
+):
+    """Test that a merged Big Redirect alert suppresses its small instance and reports its large one."""
+    with (
+        pathlib.Path(__file__).parent / "zap-big-redirect-small-body-output.json"
+    ).open("r", encoding="utf-8") as o:
+        results = json.load(o)
+        vulnz = list(result_parser.parse_results(results))
+        assert len(vulnz) == 1
+        assert (
+            vulnz[0].entry.title
+            == "Big Redirect Detected (Potential Sensitive Information Leak)"
+        )
+        assert (
+            vulnz[0].vulnerability_location.metadata[0].value
+            == "https://my-amex.be/deep-link"
+        )
+        assert "GET https://my-amex.be/deep-link" in vulnz[0].technical_detail
+
+
+def testParseResults_whenBigRedirectSizePairsDoNotMatchInstances_shouldReportAll() -> (
+    None
+):
+    """Test that an older report carrying one size pair for several instances keeps every instance."""
+    with (
+        pathlib.Path(__file__).parent / "zap-big-redirect-small-body-output.json"
+    ).open("r", encoding="utf-8") as o:
+        results = json.load(o)
+    results["site"][0]["alerts"][0]["otherinfo"] = (
+        "Location header URI length: 25 [https://my-amex.be/fr-be/].\n\n"
+        "Predicted response size: 325.\n\n"
+        "Response Body Length: 346."
+    )
+
+    vulnz = list(result_parser.parse_results(results))
+
+    assert len(vulnz) == 2
+    uris = [vulnz_item.vulnerability_location.metadata[0].value for vulnz_item in vulnz]
+    assert uris == ["https://my-amex.be", "https://my-amex.be/deep-link"]
