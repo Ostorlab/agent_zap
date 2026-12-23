@@ -1,0 +1,45 @@
+{
+  "@version": "2.15.0",
+  "@generated": "Tue, 23 Dec 2026 00:00:00",
+  "site": [
+    {
+      "@name": "https://pigment.app",
+      "@host": "pigment.app",
+      "@port": "443",
+      "@ssl": "true",
+      "alerts": [
+        {
+          "pluginid": "10063",
+          "alertRef": "10063-1",
+          "alert": "Permissions Policy Header Not Set",
+          "name": "Permissions Policy Header Not Set",
+          "riskcode": "1",
+          "confidence": "2",
+          "riskdesc": "Low (Medium)",
+          "desc": "<p>Permissions Policy Header is an added layer of security that helps to restrict from unauthorized access or usage of browser/client features by web resources. This policy ensures the user privacy by limiting or specifying the features of the browsers can be used by the web resources.</p>",
+          "solution": "<p>Ensure that your web server, application server, load balancer, etc. is configured to set the Permissions-Policy header.</p>",
+          "reference": "<p>https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Permissions-Policy</p><p>https://developer.chrome.com/blog/feature-policy/</p>",
+          "cweid": "693",
+          "wascid": "15",
+          "instances": [
+            {
+              "uri": "https://pigment.app/assets/UnsafeEvent-zu1lWuN4.js",
+              "method": "GET",
+              "param": "",
+              "attack": "",
+              "evidence": ""
+            },
+            {
+              "uri": "https://pigment.app/",
+              "method": "GET",
+              "param": "",
+              "attack": "",
+              "evidence": ""
+            }
+          ],
+          "otherinfo": ""
+        }
+      ]
+    }
+  ]
+}
