@@ -446,27 +446,30 @@ def is_missing_corp_header(evidence: str | None) -> bool:
 # directive and reports every other header value as missing or invalid, including the legal
 # non-default directives defined by the HTML spec ("same-origin-allow-popups" and
 # "noopener-allow-popups"). A present header carrying one of those valid directives is neither
-# missing nor invalid, so those alerts are false positives. The default opt-out
-# "unsafe-none" and unrecognised values still report.
+# missing nor invalid, so those alerts are false positives. The HTML spec parses the header
+# as an RFC 8941 structured field token, whose value is case-sensitive: mixed-case forms do
+# not match any recognised token and browsers fall back to the default "unsafe-none", so
+# only the exact lowercase tokens are suppressed. The default opt-out "unsafe-none" and
+# unrecognised values also still report.
 _VALID_ISOLATING_COOP_DIRECTIVES = frozenset(
     {"same-origin", "same-origin-allow-popups", "noopener-allow-popups"}
 )
 
 
 def is_valid_coop_directive(evidence: str | None) -> bool:
-    """Whether the alert's evidence is a valid isolating COOP directive.
+    """Whether the alert's evidence is an exact valid isolating COOP directive.
 
     Args:
         evidence: The raw ``evidence`` of the alert instance, as produced by the ZAP rule.
 
     Returns:
-        True when the evidence names a legal isolating Cross-Origin-Opener-Policy
-        directive (``same-origin``, ``same-origin-allow-popups`` or
-        ``noopener-allow-popups``), False otherwise.
+        True when the trimmed evidence is exactly one of the case-sensitive
+        Cross-Origin-Opener-Policy token values ``same-origin``,
+        ``same-origin-allow-popups`` or ``noopener-allow-popups``, False otherwise.
     """
     if evidence is None:
         return False
-    return evidence.strip().lower() in _VALID_ISOLATING_COOP_DIRECTIVES
+    return evidence.strip() in _VALID_ISOLATING_COOP_DIRECTIVES
 
 
 # ZAP's "Dangerous JS Functions" rule (passive scanner 10110, JsFunctionScanRule) scans

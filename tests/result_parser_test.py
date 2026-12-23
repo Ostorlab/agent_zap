@@ -564,14 +564,15 @@ def testIsValidCoopDirective_whenValidDirective_shouldReturnTrue() -> None:
     """Test detection of a legal isolating Cross-Origin-Opener-Policy directive."""
     assert result_parser.is_valid_coop_directive("same-origin") is True
     assert result_parser.is_valid_coop_directive("same-origin-allow-popups") is True
-    assert result_parser.is_valid_coop_directive("Same-Origin-Allow-Popups") is True
     assert result_parser.is_valid_coop_directive(" noopener-allow-popups ") is True
 
 
 def testIsValidCoopDirective_whenOptOutOrInvalid_shouldReturnFalse() -> None:
-    """Test that the default opt-out and unrecognised COOP values are not suppressed."""
+    """Test that the default opt-out, wrong-case and unrecognised COOP values report."""
     assert result_parser.is_valid_coop_directive("unsafe-none") is False
     assert result_parser.is_valid_coop_directive("bogus-directive") is False
+    assert result_parser.is_valid_coop_directive("Same-Origin-Allow-Popups") is False
+    assert result_parser.is_valid_coop_directive("SAME-ORIGIN") is False
     assert result_parser.is_valid_coop_directive("") is False
     assert result_parser.is_valid_coop_directive(None) is False
 
