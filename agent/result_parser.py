@@ -61,6 +61,7 @@ CROSS_ORIGIN_RESOURCE_POLICY_TITLE = (
 )
 CSP_HEADER_NOT_SET_TITLE = "Content Security Policy (CSP) Header Not Set"
 HTTPS_CONTENT_AVAILABLE_VIA_HTTP_TITLE = "HTTPS Content Available via HTTP"
+BIG_REDIRECT_TITLE = "Big Redirect Detected (Potential Sensitive Information Leak)"
 
 # ZAP's "Relative Path Confusion" rule (active scanner 10051) appends a random path
 # to the scanned URL and raises an alert when the response contains relative resource
@@ -486,6 +487,41 @@ def is_incapsula_waf_resource(uri: str | None) -> bool:
     return parse.urlparse(uri).path == _INCAPSULA_RESOURCE_PATH
 
 
+# ZAP's "Big Redirect Detected (Potential Sensitive Information Leak)" rule (passive
+# scanner 10044, alert ref 10044-1) predicts a redirect response body size of the
+# Location header length plus 300 bytes and raises an alert whenever the actual body is
+# larger than that prediction. Any excess, even a few dozen bytes over the prediction,
+# is reported as a possible PII leak although the alert records only the sizes and the
+# Location header, never the body content. A redirect body that exceeds the predicted
+# size by only a small margin is still a small response and does not demonstrate the
+# "large response" premise, so those alerts are false positives. Genuinely over-sized
+# redirect bodies keep reporting.
+_BIG_REDIRECT_SMALL_BODY_EXCESS_BYTES = 100
+_BIG_REDIRECT_PREDICTED_SIZE_PATTERN = re.compile(r"Predicted response size:\s*(\d+)")
+_BIG_REDIRECT_BODY_LENGTH_PATTERN = re.compile(r"Response Body Length:\s*(\d+)")
+
+
+def is_small_redirect_body(otherinfo: str | None) -> bool:
+    """Whether a Big Redirect alert's body only slightly exceeds the predicted size.
+
+    Args:
+        otherinfo: The raw ``otherinfo`` of the alert, as produced by the ZAP rule.
+
+    Returns:
+        True when the rule's extra info reports both the predicted response size and the
+        response body length and the body exceeds the predicted size by at most
+        ``_BIG_REDIRECT_SMALL_BODY_EXCESS_BYTES`` bytes, False otherwise.
+    """
+    if otherinfo is None:
+        return False
+    predicted_size_match = _BIG_REDIRECT_PREDICTED_SIZE_PATTERN.search(otherinfo)
+    body_length_match = _BIG_REDIRECT_BODY_LENGTH_PATTERN.search(otherinfo)
+    if predicted_size_match is None or body_length_match is None:
+        return False
+    excess = int(body_length_match.group(1)) - int(predicted_size_match.group(1))
+    return 0 < excess <= _BIG_REDIRECT_SMALL_BODY_EXCESS_BYTES
+
+
 # ZAP's "Information Disclosure - Suspicious Comments" rule (passive scanner 10027,
 # InformationDisclosureSuspiciousCommentsScanRule) lexes JavaScript responses and
 # matches every comment against payload words ("BUG", "BUGS", "TODO", "SELECT", ...)
@@ -703,6 +739,11 @@ def parse_results(results: dict[str, Any], scope_urls_regex: str | None = None):
             if title == SUSPICIOUS_COMMENTS_TITLE and (
                 is_url_reference_comment(otherinfo=alert.get("otherinfo"))
                 or is_license_header_comment(otherinfo=alert.get("otherinfo"))
+            ):
+                continue
+
+            if title == BIG_REDIRECT_TITLE and is_small_redirect_body(
+                otherinfo=alert.get("otherinfo")
             ):
                 continue
 

@@ -1076,3 +1076,64 @@ def testParseResults_whenHttpsContentAvailableOverHttpForIncapsula_shouldSuppres
         assert vulnz[0].entry.title == "HTTPS Content Available via HTTP"
         assert "https://my-amex.be/account" in vulnz[0].technical_detail
         assert "_Incapsula_Resource" not in vulnz[0].technical_detail
+
+
+def testIsSmallRedirectBody_whenSmallExcess_shouldReturnTrue() -> None:
+    """Test detection of a Big Redirect alert whose body only slightly exceeds the predicted size."""
+    otherinfo = (
+        "Location header URI length: 25 [https://my-amex.be/fr-be/].\n\n"
+        "Predicted response size: 325.\n\n"
+        "Response Body Length: 346."
+    )
+    assert result_parser.is_small_redirect_body(otherinfo) is True
+    assert (
+        result_parser.is_small_redirect_body(
+            "Location header URI length: 25 [https://my-amex.be/fr-be/].\n"
+            "Predicted response size: 325.\n"
+            "Response Body Length: 425."
+        )
+        is True
+    )
+
+
+def testIsSmallRedirectBody_whenLargeExcessOrMissingSizes_shouldReturnFalse() -> None:
+    """Test that a large excess and unparseable extra info are not small redirect bodies."""
+    assert (
+        result_parser.is_small_redirect_body(
+            "Location header URI length: 25 [https://my-amex.be/fr-be/].\n\n"
+            "Predicted response size: 325.\n\n"
+            "Response Body Length: 1200."
+        )
+        is False
+    )
+    assert (
+        result_parser.is_small_redirect_body(
+            "Location header URI length: 25 [https://my-amex.be/fr-be/].\n\n"
+            "Predicted response size: 325.\n\n"
+            "Response Body Length: 325."
+        )
+        is False
+    )
+    assert (
+        result_parser.is_small_redirect_body("Predicted response size: 325.") is False
+    )
+    assert result_parser.is_small_redirect_body("Response Body Length: 346.") is False
+    assert result_parser.is_small_redirect_body(None) is False
+    assert result_parser.is_small_redirect_body("") is False
+
+
+def testParseResults_whenBigRedirectBodyIsSmall_shouldSuppressSmallExcess() -> None:
+    """Test that a Big Redirect alert with a small body excess is suppressed while a large one is reported."""
+    with (
+        pathlib.Path(__file__).parent / "zap-big-redirect-small-body-output.json"
+    ).open("r", encoding="utf-8") as o:
+        results = json.load(o)
+        vulnz = list(result_parser.parse_results(results))
+        assert len(vulnz) == 1
+        assert (
+            vulnz[0].entry.title
+            == "Big Redirect Detected (Potential Sensitive Information Leak)"
+        )
+        assert "https://my-amex.be/deep-link" in vulnz[0].technical_detail
+        assert "Response Body Length: 1200" in vulnz[0].technical_detail
+        assert "Response Body Length: 346" not in vulnz[0].technical_detail
