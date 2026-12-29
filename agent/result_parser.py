@@ -65,6 +65,9 @@ CROSS_ORIGIN_OPENER_POLICY_TITLE = (
 CSP_HEADER_NOT_SET_TITLE = "Content Security Policy (CSP) Header Not Set"
 HTTPS_CONTENT_AVAILABLE_VIA_HTTP_TITLE = "HTTPS Content Available via HTTP"
 PERMISSIONS_POLICY_HEADER_NOT_SET_TITLE = "Permissions Policy Header Not Set"
+STRICT_TRANSPORT_SECURITY_HEADER_NOT_SET_TITLE = (
+    "Strict-Transport-Security Header Not Set"
+)
 BIG_REDIRECT_TITLE = "Big Redirect Detected (Potential Sensitive Information Leak)"
 
 # ZAP's "Relative Path Confusion" rule (active scanner 10051) appends a random path
@@ -523,6 +526,32 @@ def is_incapsula_waf_resource(uri: str | None) -> bool:
     return parse.urlparse(uri).path == _INCAPSULA_RESOURCE_PATH
 
 
+# ZAP's "Strict-Transport-Security Header Not Set" rule (passive scanner 10035,
+# StrictTransportSecurityScanRule) flags every HTTPS response that lacks the
+# Strict-Transport-Security header. Cloudflare serves its bot-challenge interstitial from
+# the "/cdn-cgi/challenge-platform/" path: it is edge/protection infrastructure, not the
+# application, so the absence of HSTS on a challenge response does not show that the
+# application's own HTTPS responses omit the header. Alerts on that resource are false
+# positives.
+_CLOUDFLARE_CHALLENGE_PLATFORM_PATH_PREFIX = "/cdn-cgi/challenge-platform/"
+
+
+def is_cloudflare_challenge_platform_uri(uri: str | None) -> bool:
+    """Whether the alert's URI path is Cloudflare's bot-challenge platform.
+
+    Args:
+        uri: The raw ``uri`` of the alert instance, as produced by the ZAP rule.
+
+    Returns:
+        True when the URI path is under ``/cdn-cgi/challenge-platform/``, False otherwise.
+    """
+    if uri is None or uri == "":
+        return False
+    return parse.urlparse(uri).path.startswith(
+        _CLOUDFLARE_CHALLENGE_PLATFORM_PATH_PREFIX
+    )
+
+
 # ZAP's "Big Redirect Detected (Potential Sensitive Information Leak)" rule (passive
 # scanner 10044, alert ref 10044-1) predicts a redirect response body size of the
 # Location header length plus 300 bytes and raises an alert whenever the actual body is
@@ -942,6 +971,12 @@ def parse_results(results: dict[str, Any], scope_urls_regex: str | None = None):
                 if (
                     title == HTTPS_CONTENT_AVAILABLE_VIA_HTTP_TITLE
                     and is_incapsula_waf_resource(uri=uri)
+                ):
+                    continue
+
+                if (
+                    title == STRICT_TRANSPORT_SECURITY_HEADER_NOT_SET_TITLE
+                    and is_cloudflare_challenge_platform_uri(uri=uri)
                 ):
                     continue
 

@@ -1266,3 +1266,74 @@ def testParseResults_whenBigRedirectSizePairsDoNotMatchInstances_shouldReportAll
     assert len(vulnz) == 2
     uris = [vulnz_item.vulnerability_location.metadata[0].value for vulnz_item in vulnz]
     assert uris == ["https://my-amex.be", "https://my-amex.be/deep-link"]
+
+
+def testIsCloudflareChallengePlatformUri_whenChallengePath_shouldReturnTrue() -> None:
+    """Test detection of Cloudflare's bot-challenge platform path in the alert URI."""
+    assert (
+        result_parser.is_cloudflare_challenge_platform_uri(
+            "https://app.powerdmarc.com/cdn-cgi/challenge-platform/h/g/orchestrate/chl_page/v1?ray=a6f0a1c98f48bc32"
+        )
+        is True
+    )
+    assert (
+        result_parser.is_cloudflare_challenge_platform_uri(
+            "https://app.powerdmarc.com/cdn-cgi/challenge-platform/scripts/jsd/main.js"
+        )
+        is True
+    )
+
+
+def testIsCloudflareChallengePlatformUri_whenOtherPath_shouldReturnFalse() -> None:
+    """Test that application pages and nested or differently-cased paths are not suppressed."""
+    assert (
+        result_parser.is_cloudflare_challenge_platform_uri(
+            "https://app.powerdmarc.com/"
+        )
+        is False
+    )
+    assert (
+        result_parser.is_cloudflare_challenge_platform_uri(
+            "https://app.powerdmarc.com/account"
+        )
+        is False
+    )
+    assert (
+        result_parser.is_cloudflare_challenge_platform_uri(
+            "https://app.powerdmarc.com/static/cdn-cgi/challenge-platform/h/g/orchestrate/chl_page/v1"
+        )
+        is False
+    )
+    assert (
+        result_parser.is_cloudflare_challenge_platform_uri(
+            "https://app.powerdmarc.com/CDN-CGI/challenge-platform/h/g/orchestrate/chl_page/v1"
+        )
+        is False
+    )
+    assert (
+        result_parser.is_cloudflare_challenge_platform_uri(
+            "https://10fastfingers.com/cdn-cgi/rum"
+        )
+        is False
+    )
+    assert result_parser.is_cloudflare_challenge_platform_uri(None) is False
+    assert result_parser.is_cloudflare_challenge_platform_uri("") is False
+
+
+def testParseResults_whenStrictTransportSecurityMissingOnCloudflareChallenge_shouldSuppressChallenge() -> (
+    None
+):
+    """Test that an HSTS alert on a Cloudflare challenge page is suppressed while the application page is reported."""
+    with (
+        pathlib.Path(__file__).parent
+        / "zap-strict-transport-security-cloudflare-challenge-output.json"
+    ).open("r", encoding="utf-8") as o:
+        results = json.load(o)
+        vulnz = list(result_parser.parse_results(results))
+        assert len(vulnz) == 1
+        assert vulnz[0].entry.title == "Strict-Transport-Security Header Not Set"
+        assert (
+            vulnz[0].technical_detail
+            == "Strict-Transport-Security Header Not Set at https://app.powerdmarc.com/account"
+        )
+        assert "cdn-cgi/challenge-platform" not in vulnz[0].technical_detail
